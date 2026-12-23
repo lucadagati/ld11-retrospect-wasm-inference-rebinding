@@ -9,9 +9,9 @@ In terms of the continuum, the three tiers of Fig.~\ref{fig:arch} are played by 
 \begin{tabular}{@{}llllll@{}}\toprule
 Board & CPU (ISA) & Memory & Kernel & Accelerator & Network role\\\midrule
 Raspberry Pi 4 & Cortex-A72 (aarch64) & 4 GB & Linux 7.0, \texttt{PREEMPT\_RT} & -- & WiFi LAN\\
-VisionFive 2 & U74 (riscv64) & 4 GB & Linux 7.0 & -- & WiFi LAN (USB adapter)\\
+VisionFive 2 & U74 (riscv64) & 4 GB & Linux 7.0 & FPGA (next row) & WiFi LAN (USB adapter)\\
 Coral Dev Board Mini & Cortex-A35 (aarch64) & 2 GB & Linux 4.19 (Mendel) & USB Edge TPU & behind a TCP relay\\
-Digilent USB104 A7 & Artix-7 XC7A100T (no CPU) & on-chip BRAM & -- & our FPGA INT8 engine & USB serial link to the VisionFive 2\\
+Digilent USB104 A7 & Artix-7 XC7A100T (no CPU) & on-chip BRAM & -- & our INT8 engine & USB serial to the VF2\\
 \bottomrule\end{tabular}\caption{Testbed.}\label{tab:testbed}\end{table*}
 
 \begin{figure*}[tbp]\centering

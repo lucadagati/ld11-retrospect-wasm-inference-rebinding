@@ -111,3 +111,13 @@ Consequences:
 - E4 re-runs the agent-emulated configuration right before the real one (`crossover_emulated` / `crossover_real`,
   `failover_emulated` / `failover_real`), so that H4 compares the two under the same conditions rather than against
   the October runs. The October runs are reported alongside as a third reference.
+
+**D3 (2026-12-23, before any run): analysis code and one change to H4.**
+- The analysis of H1-H4 and E3 is fixed in `scripts/analyze_v3.py` (macros `\v...` in `paper/generated/v3.tex`).
+  It analyses a campaign only after its `.run/<name>.done` marker exists. It was tested on copies of the October
+  files (crowd3 gives +5.8 pp, as published) and on nothing from `data/v3`.
+- H4: the crossover driver stores only the p50/p99 of each (home, engine, width, delay) point, not the calls,
+  so bootstrap intervals of the break-even delay cannot be computed. H4 is reported instead as (a) the number of
+  configurations whose break-even delay is the same under real and emulated impairment, (b) the median and range
+  of the per-point difference of the p50 (real minus emulated), and (c) attainment and median per-second p99 in
+  the fault window of the failover runs.
