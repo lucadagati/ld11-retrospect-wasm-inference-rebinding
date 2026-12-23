@@ -13,11 +13,12 @@ def start_agent():
         cmd = 'cd ~/r2 && (setsid nohup ./r2-agent serve --dir state --listen 0.0.0.0:7000 --bundle bundle.json --board rpi4 --worker litert=127.0.0.1:7102 > agent.log 2>&1 < /dev/null &)'
         subprocess.run(["ssh", "rpi4", cmd], timeout=60)
     elif dev == "vf2":
-        cmd = 'cd ~/r2 && (setsid nohup ./r2-agent serve --dir state --listen 0.0.0.0:7000 --bundle bundle.json --board vf2 > agent.log 2>&1 < /dev/null &)'
+        cmd = 'cd ~/r2 && (setsid nohup ./r2-agent serve --dir state --listen 0.0.0.0:7000 --bundle bundle.json --board vf2 --worker fpga=127.0.0.1:7103 > agent.log 2>&1 < /dev/null &)'
         subprocess.run(["ssh", "vf2", cmd], timeout=60)
     elif dev == "coral":
         inner = 'cd /home/mendel/cw; (setsid nohup ./r2-agent serve --dir state --listen 0.0.0.0:7000 --bundle bundle.json --board coral-mini --worker tpu=127.0.0.1:7101 > agent.log 2>&1 < /dev/null &); sleep 1'
-        subprocess.run(["ssh", "coralmac", 'python3 ~/CoralGoogle/ptyrun.py /tmp/ct.log ~/Library/Python/3.9/bin/mdt exec "%s"' % inner], timeout=90, capture_output=True)
+        # the Coral is reached over USB networking from the fog host (alias coralmac), with the mdt key
+        subprocess.run(["ssh", "coralmac", "ssh -o IdentitiesOnly=yes -i ~/.config/mdt/keys/mdt.key mendel@192.168.100.2 '%s'" % inner], timeout=90, capture_output=True)
     else:
         raise SystemExit("dev")
 def info_apps():

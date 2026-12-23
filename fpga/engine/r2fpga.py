@@ -185,11 +185,23 @@ class Engine:
             self.latency_ms = _ftdi_latency_darwin(1)                    # 16 ms -> 1 ms (None if pyusb/libusb missing)
         else:
             sp = getattr(termios, "B%d" % baud); t[4] = t[5] = sp; termios.tcsetattr(fd, termios.TCSANOW, t)
-            lt = "/sys/bus/usb-serial/devices/%s/latency_timer" % os.path.basename(dev)
+            # FTDI latency timer 16 ms -> 1 ms. sysfs needs root; ASYNC_LOW_LATENCY (TIOCSSERIAL, allowed to the
+            # owner of the tty) makes ftdi_sio set it to 1 ms as well. `dev` may be a /dev/serial/by-id symlink.
+            lt = "/sys/bus/usb-serial/devices/%s/latency_timer" % os.path.basename(os.path.realpath(dev))
             try:
-                open(lt, "w").write("1")                                   # FTDI latency timer 16 ms -> 1 ms
+                open(lt, "w").write("1")
             except OSError:
-                pass
+                try:
+                    import fcntl
+                    buf = bytearray(fcntl.ioctl(fd, 0x541E, bytes(128)))  # TIOCGSERIAL
+                    fl = struct.unpack_from("<i", buf, 16)[0] | (1 << 13)  # serial_struct.flags |= ASYNC_LOW_LATENCY
+                    struct.pack_into("<i", buf, 16, fl); fcntl.ioctl(fd, 0x541F, bytes(buf))  # TIOCSSERIAL
+                except OSError as e:
+                    print("warning: FTDI latency timer not set (%s); calls will take ~16 ms" % e, file=sys.stderr)
+            try:
+                self.latency_ms = int(open(lt).read())
+            except (OSError, ValueError):
+                self.latency_ms = None
         time.sleep(0.05); termios.tcflush(fd, termios.TCIOFLUSH)
         self.model = None
 

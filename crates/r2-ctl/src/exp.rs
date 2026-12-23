@@ -355,7 +355,7 @@ fn partition(peer: &str, down: bool) {
         ("rpi4", true) => sh("ssh rpi4 'pkill -x r2-agent'"),
         ("rpi4", false) => sh("ssh rpi4 'cd ~/r2 && (setsid nohup ./r2-agent serve --dir state --listen 0.0.0.0:7000 --bundle bundle.json --board rpi4 --worker litert=127.0.0.1:7102 > agent.log 2>&1 < /dev/null &)'"),
         ("vf2", true) => sh("ssh vf2 'pkill -x r2-agent'"),
-        ("vf2", false) => sh("ssh vf2 'cd ~/r2 && (setsid nohup ./r2-agent serve --dir state --listen 0.0.0.0:7000 --bundle bundle.json --board vf2 > agent.log 2>&1 < /dev/null &)'"),
+        ("vf2", false) => sh("ssh vf2 'cd ~/r2 && (setsid nohup ./r2-agent serve --dir state --listen 0.0.0.0:7000 --bundle bundle.json --board vf2 --worker fpga=127.0.0.1:7103 > agent.log 2>&1 < /dev/null &)'"),
         _ => {}
     }
 }

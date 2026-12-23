@@ -18,7 +18,7 @@ case $peer:$op in
   rpi4:down)  ssh -o ConnectTimeout=8 "$RPI4" 'pkill -x r2-agent' ;;
   rpi4:up)    start_agent "$RPI4" rpi4 litert=127.0.0.1:7102 ;;
   vf2:down)   ssh -o ConnectTimeout=8 "$VF2" 'pkill -x r2-agent' ;;
-  vf2:up)     start_agent "$VF2" vf2 ;;
+  vf2:up)     start_agent "$VF2" vf2 fpga=127.0.0.1:7103 ;;
   *) echo "unknown $peer $op" >&2; exit 2 ;;
 esac
 true

@@ -9,8 +9,8 @@ and the paper reports it.
 | Tier | Node | Role |
 |---|---|---|
 | Cloud | compute server (controller `r2-ctl`, kind cluster for the operator) | planning, signing, measurement driver |
-| Fog | Mac mini: TCP relay to the Coral board (:7700), USB104 A7 FPGA behind `fpga_worker.py` (:7103, FTDI latency timer 1 ms), fog agent in Docker with `--no-native --worker fpga=...` (:7010) | accelerator host, never a home |
-| Edge | Raspberry Pi 4 (aarch64, LiteRT + built-in kernel), VisionFive 2 (riscv64, built-in kernel), Coral Dev Board Mini (Edge TPU + built-in kernel) | homes of the functions, engines |
+| Fog | Mac mini: TCP relay to the Coral board (:7700) (until D1 also the FPGA, see Deviations) | network hop, never a home |
+| Edge | Raspberry Pi 4 (aarch64, LiteRT + built-in kernel), VisionFive 2 (riscv64, built-in kernel + USB104 A7 FPGA after D1), Coral Dev Board Mini (Edge TPU + built-in kernel) | homes of the functions, engines |
 
 All boards on the same WiFi segment. The VisionFive's cable (`end1`) is down during every run. WiFi telemetry
 (`scripts/wifi_probe.sh <tag> 2 raspi visionfive2`) runs for the whole duration of every campaign. Before each
@@ -87,4 +87,18 @@ timestamp from `data/wifi_*.jsonl`. Exploratory only, and labelled as such.
 
 ## Deviations
 
-(none yet)
+**D1 (2026-12-23, before any run of this plan): the FPGA moved from the fog host to the VisionFive 2.**
+The USB104 A7 now hangs off a powered USB hub on the VisionFive 2, whose agent serves it as a local engine
+(`--worker fpga=127.0.0.1:7103`, FTDI latency timer 1 ms via ASYNC_LOW_LATENCY). The fog agent in Docker is
+retired and removed from the inventory; the Mac mini remains the fog hop to the Coral board only. Reason:
+an edge accelerator reachable without relay, no Docker hop (about 1 ms), and a cleaner cloud/fog/edge split.
+Consequences:
+- Testbed table: Fog = Mac mini (Coral relay); Edge = Pi 4, VisionFive 2 + FPGA, Coral board.
+- H2 and H3 are unchanged in design, seeds and tests. The FPGA is now local for functions homed on the
+  VisionFive and remote (over WiFi, peer-to-peer) for those homed on the Pi; H3 compares `vf2:fpga` with
+  `coral:tpu` as before.
+- Measured before the runs (engine characterisation, not outcomes of H1-H4): bit-exact 4000/4000 on
+  mlp64-512 from the VisionFive; call latency through the agent p50 0.95/1.62/1.69 ms for mlp64/256/512, versus
+  0.05/0.38/1.30 ms for the VisionFive's own kernel at idle; from the Pi over WiFi p50 2.9 ms, p99 6.1 ms
+  (mlp256). The FPGA therefore helps only as extra capacity under contention or for its predictability, which is
+  what H2 and H3 test.
