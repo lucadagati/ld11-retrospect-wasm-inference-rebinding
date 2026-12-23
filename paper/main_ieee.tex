@@ -1,0 +1,47 @@
+\documentclass[journal]{IEEEtran}
+% IEEE Internet of Things Journal version. The sections are shared with main.tex (elsarticle, FGCS fallback).
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,graphicx,booktabs,multirow,xcolor,siunitx,url,cite,placeins}
+\usepackage{adjustbox}
+\setlength{\tabcolsep}{4pt}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,calc}
+\usepackage[hidelinks]{hyperref}
+\sisetup{detect-all=true}
+\makeatletter\g@addto@macro{\UrlBreaks}{\do\-\do\/\do\_\do\.}\makeatother
+\input{generated/macros}
+\input{generated/defaults}
+\input{generated/fpga}
+\newcommand{\sys}{\textsc{Retrospect}}
+\newcommand{\sysfull}{\textsc{Retrospect} (secuRE inTegration middlewaRe fOr cpS comPutE ConTinuum)}
+\setlength{\emergencystretch}{3em}
+\begin{document}
+\title{Where Should an Edge WebAssembly Function Run Its Inference? Measurements and Run-Time Rebinding across Heterogeneous IoT Boards}
+\author{Luca~D'Agati, Giuseppe~Tricomi, Fabio~Orazio~Mirto, and~Giovanni~Merlino%
+\thanks{L.~D'Agati, G.~Tricomi and G.~Merlino are with the Department of Engineering, University of Messina, Messina, Italy, and with the National Interuniversity Consortium for Informatics (CINI), Rome, Italy. F.~O.~Mirto is with the Department of Engineering, University of Messina, Messina, Italy. Corresponding author: L.~D'Agati (e-mail: ldagati@unime.it).}}
+\markboth{IEEE Internet of Things Journal}{D'Agati \MakeLowercase{\textit{et al.}}: Where Should an Edge WebAssembly Function Run Its Inference?}
+\maketitle
+\begin{abstract}
+\input{sections/abstract}
+\end{abstract}
+\begin{IEEEkeywords}
+Edge computing, Internet of Things, WebAssembly, WASI-NN, hardware accelerators, RISC-V, FPGA, service placement, quality of service.
+\end{IEEEkeywords}
+\input{sections/intro}
+\input{sections/related}
+\input{sections/design}
+\input{sections/planner}
+\input{sections/eval}
+\input{sections/discussion}
+\input{sections/conclusion}
+
+\section*{Data Availability}
+The source code, the guest functions, the measurement scripts, the pre-registration of the follow-up campaigns and all raw results are available at \url{https://github.com/lucadagati/ld11-retrospect-wasm-inference-rebinding}.
+
+\section*{Acknowledgment}
+During the preparation of this work the first author used Claude (Anthropic) to write code, to run and analyse the experiments and to draft and revise the manuscript. After using this tool, the authors reviewed and edited the content as needed and take full responsibility for the content of the article.
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+\end{document}
