@@ -1,0 +1,7 @@
+{"fewer_satisfied":0,"kind":"optimality","median_slack_gap":0.0,"optimal":299,"p95_slack_gap":0.0,"scenarios":300}
+{"functions":6,"kind":"scale","nodes":3,"plan_ms":0.17573799999999998,"predicted_satisfied":5}
+{"functions":12,"kind":"scale","nodes":6,"plan_ms":0.48703,"predicted_satisfied":7}
+{"functions":24,"kind":"scale","nodes":12,"plan_ms":2.438577,"predicted_satisfied":20}
+{"functions":48,"kind":"scale","nodes":24,"plan_ms":16.887567999999998,"predicted_satisfied":42}
+{"functions":96,"kind":"scale","nodes":48,"plan_ms":58.981080999999996,"predicted_satisfied":82}
+{"functions":192,"kind":"scale","nodes":96,"plan_ms":225.59697300000002,"predicted_satisfied":155}

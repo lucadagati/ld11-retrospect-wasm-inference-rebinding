@@ -1,0 +1,99 @@
+{
+  "apiVersion": "apiextensions.k8s.io/v1",
+  "kind": "CustomResourceDefinition",
+  "metadata": {
+    "name": "applications.retrospect.prosodiac.io"
+  },
+  "spec": {
+    "group": "retrospect.prosodiac.io",
+    "names": {
+      "kind": "Application",
+      "plural": "applications",
+      "shortNames": [
+        "rapp"
+      ],
+      "singular": "application"
+    },
+    "scope": "Namespaced",
+    "versions": [
+      {
+        "name": "v1alpha1",
+        "schema": {
+          "openAPIV3Schema": {
+            "description": "Auto-generated derived type for AppSpec via `CustomResource`",
+            "properties": {
+              "spec": {
+                "properties": {
+                  "home": {
+                    "description": "device whose sensors feed the function (where the Wasm module runs)",
+                    "type": "string"
+                  },
+                  "model": {
+                    "description": "logical model name (mlp256 ... mlp4096)",
+                    "type": "string"
+                  },
+                  "rateHz": {
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "sloMs": {
+                    "description": "p99 latency objective in milliseconds",
+                    "format": "double",
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "home",
+                  "model",
+                  "rateHz",
+                  "sloMs"
+                ],
+                "type": "object"
+              },
+              "status": {
+                "nullable": true,
+                "properties": {
+                  "binding": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  },
+                  "observedP99Ms": {
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "phase": {
+                    "type": "string"
+                  },
+                  "predictedP99Ms": {
+                    "format": "double",
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "binding",
+                  "message",
+                  "observedP99Ms",
+                  "phase",
+                  "predictedP99Ms"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "spec"
+            ],
+            "title": "Application",
+            "type": "object"
+          }
+        },
+        "served": true,
+        "storage": true,
+        "subresources": {
+          "status": {}
+        }
+      }
+    ]
+  }
+}

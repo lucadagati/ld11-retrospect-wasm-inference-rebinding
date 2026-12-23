@@ -1,0 +1,23 @@
+[package]
+name = "r2-guests"
+version = "0.1.0"
+edition = "2021"
+
+[workspace]
+
+[dependencies]
+r2-core = { path = "../crates/r2-core", default-features = false }
+
+[[bin]]
+name = "g-nn"
+path = "src/bin/g_nn.rs"
+
+[[bin]]
+name = "g-native"
+path = "src/bin/g_native.rs"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true

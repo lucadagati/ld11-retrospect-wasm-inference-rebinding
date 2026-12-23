@@ -1,0 +1,19 @@
+\begin{tabular}{@{}llrrr@{}}\toprule
+Network & Binding & Home (ms) & Peer (ms) & Total (ms)\\\midrule
+\multicolumn{5}{@{}l}{\emph{VisionFive 2, MLP-2048}}\\
+& local, built-in kernel & 17.7 & 0.0 & 17.7\\
+& Pi 4 LiteRT & 4.3 & 3.4 & 7.7\\
+& Pi 4 built-in kernel & 0.0 & 9.6 & 9.6\\
+\midrule
+\multicolumn{5}{@{}l}{\emph{VisionFive 2, CNN-64}}\\
+& local, built-in kernel & 67.1 & 0.0 & 67.1\\
+& Pi 4 LiteRT & 0.0 & 8.5 & 8.5\\
+\midrule
+\multicolumn{5}{@{}l}{\emph{Pi 4, MLP-2048}}\\
+& local, LiteRT & 2.3 & 0.0 & 2.3\\
+& local, built-in kernel & 6.6 & 0.0 & 6.6\\
+\midrule
+\multicolumn{5}{@{}l}{\emph{Pi 4, CNN-64}}\\
+& local, LiteRT & 3.3 & 0.0 & 3.3\\
+& local, built-in kernel & 21.0 & 0.0 & 21.0\\
+\bottomrule\end{tabular}

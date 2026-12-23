@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite the paper."
+title: "RETROSPECT: run-time rebinding of the engine behind WASI-NN calls for edge WebAssembly functions"
+type: software
+authors:
+  - family-names: "D'Agati"
+    given-names: "Luca"
+    orcid: "https://orcid.org/0000-0002-9992-4179"
+  - family-names: "Tricomi"
+    given-names: "Giuseppe"
+    orcid: "https://orcid.org/0000-0003-3837-8730"
+  - family-names: "Mirto"
+    given-names: "Fabio Orazio"
+    orcid: "https://orcid.org/0009-0001-5830-1901"
+  - family-names: "Merlino"
+    given-names: "Giovanni"
+    orcid: "https://orcid.org/0000-0002-1469-7860"
+license: Apache-2.0
+repository-code: "https://github.com/lucadagati/ld11-retrospect-wasm-inference-rebinding"

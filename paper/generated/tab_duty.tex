@@ -1,0 +1,8 @@
+\begin{tabular}{@{}lrrrrr@{}}\toprule
+ & \multicolumn{2}{c}{Median ($\mu$s)} & \multicolumn{2}{c}{$p_{99}$ ($\mu$s)} & \\ Engine ($w{=}64$) & b2b & open & b2b & open & factor\\\midrule
+Pi 4, LiteRT & 188 & 706 & 305 & 3083 & 10.1$\times$\\
+Pi 4, kernel & 12 & 204 & 31 & 1067 & 35.0$\times$\\
+VF2, kernel & 45 & 161 & 46 & 222 & 4.8$\times$\\
+Coral, TPU & 1612 & 2420 & 1719 & 5539 & 3.2$\times$\\
+Coral, kernel & 34 & 257 & 59 & 305 & 5.2$\times$\\
+\bottomrule\end{tabular}

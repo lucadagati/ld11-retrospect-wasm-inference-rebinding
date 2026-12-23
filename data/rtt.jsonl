@@ -1,0 +1,6 @@
+{"from":"rpi4","min_us":2124,"p50_us":3242,"p99_us":7307,"to":"vf2"}
+{"from":"rpi4","min_us":4621,"p50_us":5301,"p99_us":8332,"to":"coral"}
+{"from":"vf2","min_us":2168,"p50_us":3257,"p99_us":12007,"to":"rpi4"}
+{"from":"vf2","min_us":4149,"p50_us":5221,"p99_us":9891,"to":"coral"}
+{"from":"rpi4","min_us":2250,"p50_us":4218,"p99_us":52118,"to":"vf2"}
+{"from":"vf2","min_us":2709,"p50_us":6184,"p99_us":31626,"to":"rpi4"}

@@ -1,0 +1,19 @@
+apiVersion: retrospect.prosodiac.io/v1alpha1
+kind: Application
+metadata: {name: cam-vf2, namespace: default}
+spec: {model: mlp2048, rateHz: 20, sloMs: 30, home: vf2}
+---
+apiVersion: retrospect.prosodiac.io/v1alpha1
+kind: Application
+metadata: {name: vib-vf2, namespace: default}
+spec: {model: mlp4096, rateHz: 8, sloMs: 60, home: vf2}
+---
+apiVersion: retrospect.prosodiac.io/v1alpha1
+kind: Application
+metadata: {name: ctrl-rpi4, namespace: default}
+spec: {model: mlp256, rateHz: 100, sloMs: 10, home: rpi4}
+---
+apiVersion: retrospect.prosodiac.io/v1alpha1
+kind: Application
+metadata: {name: anomaly-coral, namespace: default}
+spec: {model: mlp1024, rateHz: 50, sloMs: 20, home: coral}

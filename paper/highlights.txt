@@ -1,0 +1,5 @@
+- Same INT8 network differs by an order of magnitude across ISAs and accelerators
+- Run-time rebinding of WASI-NN calls to local or remote engines, atomically
+- SLO-aware planner from open-loop profiles and an M/G/k queueing model
+- Real-board evaluation on Arm, RISC-V and Edge TPU with signed atomic rollout
+- Load-aware baseline nearly matches the planner except under accelerator contention

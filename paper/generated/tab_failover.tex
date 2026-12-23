@@ -1,0 +1,12 @@
+\begin{tabular}{@{}lrrrrr@{}}\toprule
+Policy & Met (\%) & Failed & $p_{99}$ (ms) & Rebind (s) & Return (s)\\\midrule
+\multicolumn{6}{@{}l}{\emph{Link degradation}}\\
+Static remote & 63 & 0 & 416 & -- & --\\
+Static local & 0 & 0 & 77 & -- & --\\
+Adaptive & 56 & 0 & 94 & 3.8 & 5.9\\
+\midrule
+\multicolumn{6}{@{}l}{\emph{Peer outage}}\\
+Static remote & 63 & 586 & 22 & -- & --\\
+Static local & 0 & 0 & 77 & -- & --\\
+Adaptive & 94 & 41 & 55 & 5.5 & 5.9\\
+\bottomrule\end{tabular}

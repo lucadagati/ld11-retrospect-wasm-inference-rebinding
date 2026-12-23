@@ -1,0 +1,26 @@
+{"attack":"rogue client certificate (not pinned) sends Info","dev":"rpi4","expected":"connection refused at TLS","observed":"Err(\"received fatal alert: HandshakeFailure\")","pass":true}
+{"attack":"manifest signed by a rogue key","dev":"rpi4","expected":"rejected: bad signature","observed":"rejected: bad signature (manifest)","pass":true}
+{"attack":"signature from another domain replayed as manifest","dev":"rpi4","expected":"rejected: bad signature","observed":"rejected: bad signature (manifest)","pass":true}
+{"attack":"replay of an older validly signed manifest","dev":"rpi4","expected":"rejected: rollback","observed":"rejected: rollback/replay (seq 1792146837497 <= 1792146837914)","pass":true}
+{"attack":"manifest pinned to a different agent binary hash","dev":"rpi4","expected":"rejected: different agent build","observed":"rejected: manifest issued for a different agent build","pass":true}
+{"attack":"blob modified on disk between upload and deploy","dev":"rpi4","expected":"aborted: blob corrupt, previous version intact","observed":"aborted before commit, previous version intact: stage: blob corrupt 752716296ece6216852f36af680073fdb92738e07e8afe2e0c4da1bb730e4c86","pass":true}
+{"attack":"enrolment with a wrong provisioning token","dev":"rpi4","expected":"rejected: token proof invalid","observed":"Err(\"enrolment token proof invalid (wrong token or MITM)\")","pass":true}
+{"attack":"attestation compared with an expected hash of a modified build","dev":"rpi4","expected":"mismatch detected","observed":"reported=c26bbb977524 expected=111111111111","pass":true}
+{"attack":"attestation signature verifies and nonce is fresh","dev":"rpi4","expected":"verified","observed":"signature+nonce verified by controller","pass":true}
+{"attack":"rogue client certificate (not pinned) sends Info","dev":"vf2","expected":"connection refused at TLS","observed":"Err(\"received fatal alert: HandshakeFailure\")","pass":true}
+{"attack":"manifest signed by a rogue key","dev":"vf2","expected":"rejected: bad signature","observed":"rejected: bad signature (manifest)","pass":true}
+{"attack":"signature from another domain replayed as manifest","dev":"vf2","expected":"rejected: bad signature","observed":"rejected: bad signature (manifest)","pass":true}
+{"attack":"replay of an older validly signed manifest","dev":"vf2","expected":"rejected: rollback","observed":"rejected: rollback/replay (seq 1792146846684 <= 1792146847256)","pass":true}
+{"attack":"manifest pinned to a different agent binary hash","dev":"vf2","expected":"rejected: different agent build","observed":"rejected: manifest issued for a different agent build","pass":true}
+{"attack":"blob modified on disk between upload and deploy","dev":"vf2","expected":"aborted: blob corrupt, previous version intact","observed":"aborted before commit, previous version intact: stage: blob corrupt 752716296ece6216852f36af680073fdb92738e07e8afe2e0c4da1bb730e4c86","pass":true}
+{"attack":"enrolment with a wrong provisioning token","dev":"vf2","expected":"rejected: token proof invalid","observed":"Err(\"enrolment token proof invalid (wrong token or MITM)\")","pass":true}
+{"attack":"attestation compared with an expected hash of a modified build","dev":"vf2","expected":"mismatch detected","observed":"reported=0cb0db9da784 expected=111111111111","pass":true}
+{"attack":"attestation signature verifies and nonce is fresh","dev":"vf2","expected":"verified","observed":"signature+nonce verified by controller","pass":true}
+{"attack":"rogue client certificate (not pinned) sends Info","dev":"coral","expected":"connection refused at TLS","observed":"Err(\"received fatal alert: HandshakeFailure\")","pass":true}
+{"attack":"manifest signed by a rogue key","dev":"coral","expected":"rejected: bad signature","observed":"rejected: bad signature (manifest)","pass":true}
+{"attack":"signature from another domain replayed as manifest","dev":"coral","expected":"rejected: bad signature","observed":"rejected: bad signature (manifest)","pass":true}
+{"attack":"replay of an older validly signed manifest","dev":"coral","expected":"rejected: rollback","observed":"rejected: rollback/replay (seq 1792146858402 <= 1792146858785)","pass":true}
+{"attack":"manifest pinned to a different agent binary hash","dev":"coral","expected":"rejected: different agent build","observed":"rejected: manifest issued for a different agent build","pass":true}
+{"attack":"enrolment with a wrong provisioning token","dev":"coral","expected":"rejected: token proof invalid","observed":"Err(\"enrolment token proof invalid (wrong token or MITM)\")","pass":true}
+{"attack":"attestation compared with an expected hash of a modified build","dev":"coral","expected":"mismatch detected","observed":"reported=c26bbb977524 expected=111111111111","pass":true}
+{"attack":"attestation signature verifies and nonce is fresh","dev":"coral","expected":"verified","observed":"signature+nonce verified by controller","pass":true}

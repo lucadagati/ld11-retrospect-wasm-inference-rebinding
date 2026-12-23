@@ -1,0 +1,5 @@
+{"board":"rpi4","mode":"fresh-instance-per-request","rate_hz":5,"p50_us":1074,"p99_us":1337,"n":48}
+{"board":"rpi4","mode":"reused-instance","rate_hz":5,"p50_us":415,"p99_us":2686,"n":48}
+{"board":"rpi4","artifact":"g-nn.wasm","bytes":37441}
+{"board":"rpi4","artifact":"mlp256.tflite","bytes":103096}
+{"board":"rpi4","artifact":"agent RSS after many deployments","kb":73532}

@@ -1,0 +1,6 @@
+genuine:
+rpi4: agent=107e5772f61d72c8 expected=107e5772f61d72c8 -> MATCH
+tampered binary running:
+rpi4: agent=640dbad3a2cc34fb expected=107e5772f61d72c8 -> MISMATCH (tampered or wrong build)
+restored:
+rpi4: agent=107e5772f61d72c8 expected=107e5772f61d72c8 -> MATCH

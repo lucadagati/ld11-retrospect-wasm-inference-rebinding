@@ -1,0 +1,84 @@
+# Rust
+/target/
+**/*.rs.bk
+Cargo.lock
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Temporary files
+*.tmp
+*.temp
+*.pid
+
+# Certificates and keys
+certs/
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+
+# Kubernetes
+kubeconfig.yaml
+*.kubeconfig
+
+# Docker
+.dockerignore
+
+# Test artifacts
+test_env/
+tests/
+*.wasm
+
+# Build artifacts
+build/
+dist/
+
+# Environment files (machine-specific paths)
+.env
+.env.local
+.env.*.local
+.env.zephyr
+
+# Node modules (if any)
+node_modules/
+
+# Python (if any)
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+venv/
+.venv/
+
+# Backup files
+*.bak
+*.backup
+
+# Experiments - large binaries and test results
+experiments/renode_1.15.0_portable/
+experiments/scalability_metrics_*.json
+experiments/*.old
+
+.wasmbed-pids
+
+# Runtime generated files
+qemu_devices.json
+
+# Zephyr SDK (large binary, should be downloaded separately)
+zephyr-sdk-*.tar.xz

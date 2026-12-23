@@ -1,0 +1,16 @@
+[package]
+name = "r2-operator"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+r2-core = { path = "../r2-core" }
+r2-ctl = { path = "../r2-ctl" }
+anyhow = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+kube = { version = "4.2.0", features = ["runtime", "derive", "client"] }
+k8s-openapi = { version = "0.28.0", features = ["latest"] }
+tokio = { version = "1.53.3", features = ["full"] }
+schemars = "1.2.3"
+futures = "0.3.34"

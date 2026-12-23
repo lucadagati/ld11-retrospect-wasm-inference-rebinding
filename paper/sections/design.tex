@@ -1,0 +1,139 @@
+\section{System Design}\label{sec:design}
+\sys{} reuses the declarative Device/Application model of the Kubernetes-native middleware studied in~\cite{retrospect-thesis} (whose firmware path targets emulated microcontrollers) and re-implements the agent, protocol and controller for Linux-class boards, as a runtime for Wasm inference functions whose heavy computation can be \emph{rebound} at run time to a local or remote engine. This section describes the architecture, the guest--host interface, the remote protocol, the rollout protocol and the threat model.
+
+\subsection{Architecture}
+
+\begin{figure*}[t]\centering
+\resizebox{\textwidth}{!}{\begin{tikzpicture}[font=\scriptsize, x=1cm, y=1cm,
+ box/.style={draw, rounded corners=1.5pt, minimum height=5.6mm, inner sep=1.8pt, align=center},
+ wasm/.style={box, fill=blue!8, minimum width=40mm}, cell/.style={box, fill=white, minimum width=40mm},
+ eng/.style={box, fill=orange!14, minimum width=17mm}, wrk/.style={eng, dashed, minimum width=19mm},
+ hw/.style={box, fill=green!12, minimum width=16mm},
+ ctl/.style={box, fill=gray!14, minimum width=41mm, minimum height=7.5mm},
+ agent/.style={draw, fill=white, rounded corners=3pt, minimum width=45mm, minimum height=31mm, inner sep=0pt},
+ band/.style={draw=none, rounded corners=4pt}, tier/.style={rotate=90, font=\small\bfseries, anchor=center},
+ ctlarr/.style={-{Latex[length=1.7mm]}, thin}, flow/.style={-{Latex[length=1.5mm]}, thin},
+ remarr/.style={-{Latex[length=1.7mm]}, thin, dashed, color=red!60!black},
+ remarr2/.style={{Latex[length=1.7mm]}-{Latex[length=1.7mm]}, thin, dashed, color=red!60!black}]
+% ---------------- continuum tiers ----------------
+\fill[band, fill=blue!4]   (-1.0,5.75) rectangle (23.0,7.05);
+\fill[band, fill=gray!7]   (-1.0,4.30) rectangle (23.0,5.65);
+\fill[band, fill=orange!4] (-1.0,0.55) rectangle (23.0,4.20);
+\node[tier] at (-0.6,6.40) {Cloud}; \node[tier] at (-0.6,4.98) {Fog}; \node[tier] at (-0.6,2.38) {Edge};
+% ---------------- cloud: controller ----------------
+\node[ctl] (op) at (2.6,6.40) {K8s operator\\\texttt{Application}/\texttt{Device} CRs};
+\node[ctl] (pl) at (7.2,6.40) {planner\\open-loop profiles, probes, M/G/$k$};
+\node[ctl] (mo) at (11.8,6.40) {monitor\\windowed p99, errors, rebind};
+\node[ctl] (sg) at (16.4,6.40) {signer and enrolment\\Ed25519 key, manifests, attestation};
+\node[align=left, font=\scriptsize\itshape, anchor=west] (cl) at (18.75,6.40) {controller: a server in the\\Kubernetes control plane};
+\node[draw, dashed, rounded corners, fit=(op)(pl)(mo)(sg)(cl), inner sep=3pt] (cbox) {};
+% ---------------- control channel (crosses the fog tier) ----------------
+\draw[thin] (1.2,5.38) -- (15.4,5.38);
+\draw[thin] (cbox.south -| 7.2,0) -- (7.2,5.38);
+\node[anchor=north west, inner sep=1pt, align=left] at (2.75,5.33) {signed commands, enrolment, attestation, stats\\pinned mTLS 1.3, CBOR, over a VPN};
+% ---------------- edge: agents ----------------
+\foreach \i/\x/\t in {1/2.6/{Raspberry Pi 4 agent (aarch64)}, 2/8.4/{VisionFive 2 agent (riscv64)}, 3/15.4/{Coral Mini agent (aarch64)}} {
+  \node[agent] (A\i) at (\x,2.48) {};
+  \node[font=\scriptsize\bfseries] at (\x,3.83) {\t};
+  \node[wasm] (f\i) at (\x,3.28) {Wasm function (Wasmtime sandbox): WASI-NN calls};
+  \node[cell] (c\i) at (\x,2.45) {WASI-NN host: binding cell};
+  \draw[flow] (f\i.south) -- (c\i.north);
+  \draw[ctlarr] (\x,5.38) -- (A\i.north);
+}
+\node[eng] (n1) at (1.45,1.45) {native kernel}; \node[wrk] (w1) at (3.75,1.45) {LiteRT worker};
+\node[eng] (n2) at (8.4,1.45) {native kernel};
+\node[eng] (n3) at (14.25,1.45) {native kernel}; \node[wrk] (w3) at (16.55,1.45) {Edge TPU worker};
+\node[hw] (t3) at (19.4,1.45) {Edge TPU (USB)};
+\foreach \c/\e in {c1/n1, c1/w1, c2/n2, c3/n3, c3/w3} \draw[flow] (\c.south -| \e.north) -- (\e.north);
+\draw[flow] (w3.east) -- (t3.west);
+\node[font=\scriptsize\itshape, align=center] at (21.6,1.45) {dashed: separate\\process, loopback};
+% ---------------- remote bindings ----------------
+\draw[remarr2] (c1.east) -- node[above, inner sep=1pt]{peer calls} (A2.west |- c1.east);
+\node[box, fill=white, minimum width=17mm] (relay) at (11.9,4.85) {fog relay (TCP, no auth)};
+\draw[remarr] (c2.east) -| ([xshift=-5mm]relay.south);
+\draw[remarr] ([xshift=5mm]relay.south) |- (A3.west |- c3.east);
+\node[color=red!60!black, align=center, inner sep=1pt] at (11.9,1.4) {calls from Pi and VF2;\\Coral has no route back};
+% ---------------- fog: FPGA host ----------------
+\node[wrk] (wf) at (18.6,4.85) {FPGA worker};
+\node[hw] (hf) at (21.3,4.85) {Artix-7 INT8 engine};
+\draw[flow] (wf.east) -- node[above, inner sep=1pt]{USB} (hf.west);
+\node[draw, dashed, gray, rounded corners=3pt, fit=(wf)(hf), inner sep=3pt, label={[font=\scriptsize\itshape, inner sep=1pt]above:desktop host, no agent (Section~\ref{sec:eval-fpga})}] {};
+\end{tikzpicture}}
+\caption{Architecture across the compute continuum. The cloud tier holds the control plane (declarative state, planning, monitoring and trust), the optional fog tier holds relays, gateways and shared accelerator hosts, and the edge tier holds the boards that run the Wasm functions next to their sensors. Solid black arrows: control plane, a single channel from the controller to every agent, and the local call path of a function. The native kernel runs inside the agent, the workers (dashed boxes) are separate processes reached over loopback. Dashed red arrows: rebound calls served by an engine of a peer agent. The Pi and the VisionFive call each other directly, and both reach the Coral board only through a TCP relay on a fog node. The FPGA engine speaks the worker protocol but was characterised on its own. Table~\ref{tab:tiers} lists which machine plays which tier in each experiment.}\label{fig:arch}
+\end{figure*}
+Three kinds of components cooperate (Fig.~\ref{fig:arch}). The \emph{controller} runs on any machine, here a server in the Kubernetes control plane. It owns an Ed25519 signing key, the device inventory, the latency profiles and the planner. The \emph{agent} is a single static binary that we build once per instruction set. It embeds Wasmtime~\cite{wasmtime}, hosts Wasm functions, serves remote inference calls to peers and applies signed commands. An \emph{engine} is a way to execute a quantised network, for example the agent's built-in INT8 kernel, a LiteRT worker or an Edge TPU worker. Workers are small local processes that the agent reaches over loopback. The accelerator is therefore a property of a \emph{node} and not of a function.
+
+A Kubernetes operator watches two kinds of custom resource. A \texttt{Device} mirrors an enrolled board, so it shows the ISA of the board, its engines and whether its last attestation succeeded. An \texttt{Application} declares a function by model, request rate, p99 objective and home device. On every pass the operator lists the resources and plans all bindings jointly (Section~\ref{sec:planner}). It deploys new functions and rebinds the ones whose plan changed, and in the status it writes the predicted and the observed p99.
+
+\subsection{A rebindable WASI-NN interface}\label{sec:wasinn}
+Guests import the five functions of the legacy WASI-NN \texttt{witx} interface (\texttt{load}, \texttt{init\_execution\_context}, \texttt{set\_input}, \texttt{compute}, \texttt{get\_output}) under the module name \texttt{wasi\_ephemeral\_nn}. Because tensor layout and calling convention follow that interface, a guest built against the standard bindings runs unchanged, and we deviate from it in only two places, both on purpose. One is \texttt{load}: its builder carries a logical model name instead of the model bytes, and the agent resolves the name to the artifacts it holds, which keeps multi-megabyte weights out of the sandbox and out of the Wasm module. The other is \texttt{compute}, which is not tied to an engine at load time. Every function owns a binding cell (an atomically swappable pointer to a backend object), and each \texttt{compute} call reads that cell. A single pointer swap in the agent is therefore enough to rebind a running function. Guest instances are not restarted, no state is lost, and calls already in flight finish on the backend they started on.
+
+A binding is either \texttt{Local(engine)} or \texttt{Remote(peer, engine)}. When it is remote, the backend sends the call as a CBOR frame over a persistent, pinned mutual-TLS~1.3 connection to the peer agent. The peer runs the call on its own engine and returns the output together with the engine time. Fig.~\ref{fig:seq-rebind} shows the call path and the rebinding. Because only tensors cross the network, the same function binary can run next to its sensor on a slow RISC-V board while its inference runs on a TPU two hops away.
+
+\begin{figure*}[t]\centering
+\begin{tikzpicture}[font=\scriptsize, x=0.66cm, y=0.7cm,
+ head/.style={draw, rounded corners=1.5pt, minimum height=6mm, minimum width=22mm, fill=gray!14, align=center},
+ life/.style={dashed, gray!70}, msg/.style={-{Latex[length=1.6mm]}, thin}, rep/.style={-{Latex[length=1.6mm]}, thin, dashed},
+ note/.style={draw, rounded corners=1pt, fill=yellow!12, inner sep=1.8pt, align=center, font=\scriptsize}]
+\node[head] (F) at (0,0) {Wasm function}; \node[head] (H) at (5.5,0) {Home agent}; \node[head] (P) at (11,0) {Peer agent};
+\foreach \x in {0,5.5,11} \draw[life] (\x,-0.5) -- (\x,-5.9);
+\draw[msg] (0,-1.0) -- node[above]{compute(tensor)} (5.5,-1.0);
+\node[note, anchor=west] at (5.7,-1.75) {read the binding cell};
+\draw[msg] (5.5,-2.7) -- node[above]{NnInfer over mTLS} (11,-2.7);
+\node[note, anchor=west] at (11.2,-3.45) {run on TPU, LiteRT or kernel};
+\draw[rep] (11,-4.4) -- node[above]{output, engine time} (5.5,-4.4);
+\draw[rep] (5.5,-5.3) -- node[above]{output} (0,-5.3);
+\node[font=\scriptsize\bfseries] at (5.5,-6.6) {(a) call path};
+\end{tikzpicture}\hspace{0.5cm}
+\begin{tikzpicture}[font=\scriptsize, x=0.66cm, y=0.7cm,
+ head/.style={draw, rounded corners=1.5pt, minimum height=6mm, minimum width=22mm, fill=gray!14, align=center},
+ life/.style={dashed, gray!70}, msg/.style={-{Latex[length=1.6mm]}, thin}, rep/.style={-{Latex[length=1.6mm]}, thin, dashed},
+ note/.style={draw, rounded corners=1pt, fill=yellow!12, inner sep=1.8pt, align=center, font=\scriptsize}]
+\node[head] (H) at (0,0) {Home agent}; \node[head] (C) at (5.6,0) {Controller};
+\foreach \x in {0,5.6} \draw[life] (\x,-0.5) -- (\x,-5.9);
+\draw[msg] (5.6,-1.0) -- node[above]{Stats} (0,-1.0);
+\draw[rep] (0,-1.9) -- node[above]{windowed p99, errors} (5.6,-1.9);
+\node[note] at (2.8,-2.85) {two violations:\\probe all candidates};
+\draw[msg] (5.6,-4.0) -- node[above]{SetBinding(signed)} (0,-4.0);
+\node[note, anchor=west] at (0.2,-4.8) {swap backend pointer, reset window};
+\node[font=\scriptsize\bfseries] at (2.8,-6.6) {(b) rebinding};
+\end{tikzpicture}
+\caption{Call path of a WASI-NN function and run-time rebinding. (a) The function never notices where its call is served. (b) The controller, polling every 200~ms, swaps the backend of a running function after it detects a violation.}\label{fig:seq-rebind}
+\end{figure*}
+
+
+\subsection{Identity, enrolment and attestation}
+Each agent generates an Ed25519 key pair when it first starts. We treat its self-signed certificate as a container for the key, because trust comes from pinning the SHA-256 of the certificate. Validity periods are ignored, which matters on boards whose clocks cannot be trusted (our Edge TPU board reports 2019). The controller's public key, its certificate hash and a one-time token are provisioned to the agent. For enrolment, the controller sends a nonce and the agent answers with its public key, its capabilities, a signature over the nonce and an HMAC of the nonce, its key and its certificate hash under the token. The controller accepts only if the HMAC verifies with the certificate it \emph{observed} on the TLS channel (channel binding), so a machine in the middle without the token cannot enrol. Both sides then authenticate by pinning, and a signed peer list distributed by the controller lets agents verify each other.
+
+Attestation is software-only. The agent signs a fresh nonce together with the SHA-256 of its own executable, the kernel release, the board model and the list of deployed functions with their versions. We do not claim hardware-rooted trust, since none of the boards offers a TPM or TrustZone service we could use. The guarantee is therefore limited to detecting an agent binary that differs from the one the controller expects.
+
+\subsection{Atomic, rollback-protected rollout}
+A deployment manifest names the Wasm module and model artifacts by SHA-256, the environment, the initial binding, the objective and a strictly increasing sequence number. The controller signs it under a domain tag (manifest, binding, peer list, impairment), so that a signature valid for one message type cannot be replayed as another. The agent processes a deployment in four steps. First it verifies (i)~the signature, the sequence number, which must be greater than the one installed (anti-rollback), and optionally the binding to the agent build. It then stages (ii) the deployment by checking every blob hash, installing the model files into a content-checked library in which a name may not be reused with different content, compiling the module and writing the signed manifest into a staging directory. In the third step (iii) it instantiates the function in a throw-away instance and calls its \texttt{health} export, which runs the inference path end to end. The last step (iv) commits the deployment: the agent records the pointer to the previous version, writes a new pointer file, flushes it to stable storage and renames it into place atomically, and only afterwards swaps the in-memory function table. A failure before the rename leaves the running version untouched. On restart the agent reloads the version the pointer designates (falling back to the previous one if that fails verification) and deletes any half-staged state. Fig.~\ref{fig:seq-rollout} shows the sequence, and Section~\ref{sec:eval-atomic} tests it by aborting the agent before and after the rename.
+
+
+\begin{figure*}[t]\centering
+\begin{tikzpicture}[font=\scriptsize, x=0.8cm, y=0.7cm,
+ head/.style={draw, rounded corners=1.5pt, minimum height=6mm, minimum width=22mm, fill=gray!14, align=center},
+ life/.style={dashed, gray!70}, msg/.style={-{Latex[length=1.6mm]}, thin}, rep/.style={-{Latex[length=1.6mm]}, thin, dashed},
+ note/.style={draw, rounded corners=1pt, fill=yellow!12, inner sep=1.8pt, align=center, font=\scriptsize}]
+\node[head] (C) at (0,0) {Controller}; \node[head] (A) at (10,0) {Agent}; \node[head] (F) at (20,0) {Wasm function};
+\foreach \x in {0,10,20} \draw[life] (\x,-0.5) -- (\x,-9.6);
+\draw[msg] (0,-1.0) -- node[above]{Hello(nonce)} (10,-1.0);
+\draw[msg] (10,-2.0) -- node[above]{Enroll(key, capabilities, MAC, signature)} (0,-2.0);
+\node[note, anchor=west] at (0.2,-2.75) {MAC checked against the certificate seen on the channel; certificate pinned};
+\draw[msg] (0,-3.7) -- node[above]{PutBlob(module, model files)} (10,-3.7);
+\draw[msg] (0,-4.6) -- node[above]{Deploy(signed manifest, sequence $n$)} (10,-4.6);
+\node[note, anchor=west] at (10.2,-5.35) {verify signature, $n>$ installed, blob hashes; stage: install models, compile};
+\draw[msg] (10,-6.4) -- node[above]{health()} (20,-6.4);
+\draw[rep] (20,-7.3) -- node[above]{ok} (10,-7.3);
+\node[note, anchor=west] at (10.2,-8.05) {commit: write pointer, flush, atomic rename; swap table};
+\draw[rep] (10,-9.0) -- node[above]{Deployed($n$)} (0,-9.0);
+\end{tikzpicture}
+\caption{Sequence diagram of enrolment and of an atomic rollout. A failure before the atomic rename leaves the running version untouched.}\label{fig:seq-rollout}
+\end{figure*}
+
+\subsection{Implementation}
+Both the agent and the controller are written in Rust. For the two accelerator workers we used small Python processes, which the agent reaches over loopback and which run under a supervisor with a watchdog, since the USB accelerator can wedge inside a call. We wrote the built-in INT8 kernel to reproduce the fixed-point requantisation of TFLite bit by bit, so that every other engine can be checked against it. The FPGA engine of Section~\ref{sec:eval-fpga} has a worker of the same kind and is reached over the same loopback protocol. The agents are cross-compiled, and a single binary therefore runs even on the old operating-system image of the Coral board. The source code, the guest functions and the measurement scripts are available in the repository listed in the availability statement.
+
+\subsection{Threat model}
+We consider a network adversary on the WiFi segment (eavesdrop, inject, replay), a rogue machine presenting a certificate, an adversary who can replay or forge management messages, and an adversary who can modify artifacts at rest or replace the agent binary. We do \emph{not} defend against a compromised controller key, a compromised Wasm \emph{host} (the agent is in the trusted computing base), side channels between co-located functions, or denial of service by an authenticated peer. Section~\ref{sec:eval-sec} lists the concrete attacks we mount.

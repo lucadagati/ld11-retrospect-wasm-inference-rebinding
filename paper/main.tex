@@ -1,0 +1,69 @@
+\documentclass[5p,times,twocolumn]{elsarticle}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,graphicx,booktabs,multirow,xcolor,siunitx,url,placeins}
+\usepackage{adjustbox}
+\setlength{\tabcolsep}{4pt}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,calc}
+\usepackage[hidelinks]{hyperref}
+\usepackage{orcidlink}
+\sisetup{detect-all=true}
+\makeatletter\g@addto@macro{\UrlBreaks}{\do\-\do\/\do\_\do\.}\makeatother
+\input{generated/macros}
+\input{generated/defaults}
+\input{generated/fpga}
+\newcommand{\sys}{\textsc{Retrospect}}
+\newcommand{\sysfull}{\textsc{Retrospect} (secuRE inTegration middlewaRe fOr cpS comPutE ConTinuum)}
+\journal{Future Generation Computer Systems}
+\setlength{\emergencystretch}{3em}
+\begin{document}
+\begin{frontmatter}
+\title{Where Should an Edge WebAssembly Function Run Its Inference? Measurements and Run-Time Rebinding across the Cloud-Edge Continuum}
+\author[unime,cini]{Luca D'Agati\corref{cor1}\orcidlink{0000-0002-9992-4179}}
+\ead{ldagati@unime.it}
+\author[unime,cini]{Giuseppe Tricomi\orcidlink{0000-0003-3837-8730}}
+\author[unime]{Fabio Orazio Mirto\orcidlink{0009-0001-5830-1901}}
+\author[unime,cini]{Giovanni Merlino\orcidlink{0000-0002-1469-7860}}
+\cortext[cor1]{Corresponding author.}
+\affiliation[unime]{organization={Department of Engineering, University of Messina},city={Messina},country={Italy}}
+\affiliation[cini]{organization={National Interuniversity Consortium for Informatics (CINI)},city={Rome},country={Italy}}
+% Highlights (3-5 items, at most 85 characters each) are submitted as a separate file: highlights.txt
+
+\begin{abstract}
+\input{sections/abstract}
+\end{abstract}
+\begin{keyword}
+WebAssembly \sep cloud-edge continuum \sep lightweight runtimes \sep WASI-NN \sep Edge TPU \sep orchestration
+\end{keyword}
+\end{frontmatter}
+\input{sections/intro}
+\input{sections/related}
+\input{sections/design}
+\input{sections/planner}
+\input{sections/eval}
+\input{sections/discussion}
+\input{sections/conclusion}
+
+\section*{Data availability}
+The source code, the guest functions, the measurement scripts and all raw results are available at \url{https://github.com/lucadagati/ld11-retrospect-wasm-inference-rebinding} (private during review, public upon acceptance).
+
+\section*{Funding}
+This research received no external funding.
+
+\section*{CRediT authorship contribution statement}
+% TODO (authors): roles of co-authors below are provisional and must be confirmed by each author.
+\textbf{Luca D'Agati:} Conceptualization, Methodology, Software, Investigation, Formal analysis, Data curation, Writing -- original draft, Writing -- review \& editing.
+\textbf{Giuseppe Tricomi:} Methodology, Validation, Writing -- review \& editing.
+\textbf{Fabio Orazio Mirto:} Validation, Writing -- review \& editing.
+\textbf{Giovanni Merlino:} Conceptualization, Supervision, Writing -- review \& editing.
+
+\section*{Declaration of competing interest}
+The authors declare that they have no known competing financial interests or personal relationships that could have appeared to influence the work reported in this paper.
+
+\section*{Declaration of generative AI and AI-assisted technologies in the writing process}
+During the preparation of this work the first author used Claude (Anthropic) to write code, to run and analyse the experiments and to draft and revise the manuscript. After using this tool, the authors reviewed and edited the content as needed and take full responsibility for the content of the published article.
+
+\bibliographystyle{elsarticle-num}
+\bibliography{refs}
+\end{document}

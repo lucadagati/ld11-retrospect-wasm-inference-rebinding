@@ -1,0 +1,25 @@
+# build outputs
+target/
+guests/target*/
+fpga/chipdb/
+fpga/engine/build/*.json
+fpga/engine/build/*.fasm
+fpga/engine/build/*.frames
+# deployment state: controller keys, enrolment tokens, board addresses
+.run/
+# logs and caches
+*.log
+!fpga/engine/build/nextpnr.log
+__pycache__/
+*.pyc
+.venv/
+# LaTeX build files
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.fdb_latexmk
+paper/*.fls
+paper/*.out
+paper/*.spl
+paper/*.pdf
+.DS_Store

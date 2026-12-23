@@ -1,0 +1,32 @@
+\section{Latency-Objective Planner}\label{sec:planner}
+The planner decides, for every function $i$ homed on node $h_i$ with model $m_i$, rate $\lambda_i$ and p99 objective $\tau_i$, a binding $b_i$ from the candidate set $\mathcal{B}(h_i)$: every engine on $h_i$, and every engine on every peer that $h_i$ can reach. It needs two kinds of measurements, both obtained from the real system: an \emph{engine profile} and a \emph{network profile}. Fig.~\ref{fig:workflow} gives the overall workflow.
+
+\begin{figure}[t]\centering
+\begin{tikzpicture}[font=\scriptsize, x=1cm, y=1cm,
+ st/.style={draw, rounded corners=1.5pt, minimum height=9mm, minimum width=24mm, align=center, fill=gray!10, inner sep=2pt},
+ ar/.style={-{Latex[length=1.6mm]}, thin}]
+\node[st] (a) at (0,0) {open-loop engine\\profiles};
+\node[st] (b) at (3.0,0) {paced network\\probes};
+\node[st, fill=blue!8] (c) at (6.0,0) {planner: p99 and\\queueing, search};
+\node[st] (d) at (6.0,-1.9) {signed deploy\\and rebinding};
+\node[st] (e) at (3.0,-1.9) {monitor: windowed\\p99 and errors};
+\node[st, fill=orange!12] (f) at (0,-1.9) {on violation: probe\\candidates, rebind};
+\draw[ar] (a) -- (b); \draw[ar] (b) -- (c); \draw[ar] (c) -- (d); \draw[ar] (d) -- (e); \draw[ar] (e) -- (f);
+\draw[ar] (f.north) -- (a.south);
+\end{tikzpicture}
+\caption{Control workflow: profiles and probes feed the planner, bindings are deployed with signed messages, and the monitoring loop re-measures and rebinds when an objective is violated.}\label{fig:workflow}
+\end{figure}
+
+For every node $n$, engine $e$ and model $m$ the controller asks the agent to run $K$ calls through the same code path guests use and records the engine service time $s_{n,e,m}$ (median) and the distribution of the call latency as seen by the caller, with median $c^{50}_{n,e,m}$ and 99th percentile $c^{99}_{n,e,m}$. The profile is collected once per node and model pack.
+
+Wireless latency drifts. For this reason the controller re-probes before every planning round. Each agent sends $K'$ minimal requests over the pinned channel to every peer, and the controller keeps the 99th percentile $r^{99}_{h,n}$. If no probe of a pair succeeds, the pair is treated as unreachable (our Edge TPU board has no route to the other nodes).
+
+For a binding $b$ with resource $\rho(b)=(n,e)$ (the node and engine that execute the call) the idle p99 is $c^{99}_{n,e,m}$ plus $r^{99}_{h,n}$ if $n\neq h$. Several functions can share a resource, so the planner adds a queueing delay. The offered load on a resource is $L_\rho=\sum_{i:\rho(b_i)=\rho}\lambda_i s_{\rho,m_i}$ and its utilisation $u_\rho=L_\rho/k_\rho$, where $k_\rho$ is the number of servers. This is the core count for the native kernel and one for the TPU and LiteRT workers, which serve requests one at a time. For the mean wait of an M/G/$k$ queue we use the Sakasegawa approximation~\cite{sakasegawa1977}, with a service coefficient of variation $c_s^2\approx 0.1$ because our kernels are near-deterministic,
+\begin{equation}
+W_q \approx \frac{s\,u^{\sqrt{2(k+1)}-1}}{k\,(1-u)}\cdot\frac{1+c_s^2}{2},
+\end{equation}
+and we approximate the waiting-time tail by an exponential with conditional mean $W_q/u$. The 99th percentile of the wait is then $\frac{W_q}{u}\ln\frac{u}{0.01}$, and the predicted p99 of function $i$ is the idle p99 plus this term. When $u\ge 0.97$ we return a large finite value, ordered by overload and service time. An infeasible workload therefore still gets a graceful plan instead of an arbitrary one.
+
+Our objective is lexicographic, i.e. we first maximise the number of functions with predicted p99 $\le\tau_i$ and only then minimise $\sum_i \hat p^{99}_i/\tau_i$. The planner searches by coordinate descent over the bindings of single functions. We start it from four assignments (first local engine, best idle p99 per function, two pseudo-random ones) and keep the best result. A move changes the load of at most two resources. Only the functions served by those two resources are therefore re-evaluated, which keeps planning fast for large fleets (Section~\ref{sec:eval-place}). We include two ablations, one without the queueing term and one without the network term. The baselines are always-local, offloading whenever the model fits the accelerator, the per-function fastest engine by idle service time, a load-aware heuristic that places functions one by one on the least utilised feasible engine, and random bindings.
+
+The planner is open-loop. The controller closes the loop (Section~\ref{sec:eval-failover}) by polling every function's windowed p99 and error count. After two consecutive violations it measures all candidate bindings \emph{now} through the same probe path. The function is then rebound to the best candidate measured, and it goes back to the preferred binding after that binding has been healthy for two consecutive probes.

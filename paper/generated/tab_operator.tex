@@ -1,0 +1,12 @@
+\begin{tabular}{@{}llrrlrr@{}}\toprule
+Function & Width & Hz & SLO & Binding & Pred. & Obs.\\\midrule
+\multicolumn{7}{@{}l}{\emph{after adding the heavy stream vib-vf2}}\\
+anomaly-coral & w1024 & 50 & 20 & kernel & 7 & 6\\
+cam-vf2 & w2048 & 20 & 30 & kernel & 20 & 19\\
+ctrl-rpi4 & w256 & 100 & 10 & kernel & 2 & 1\\
+vib-vf2 & w4096 & 8 & 60 & $\to$ coral/kernel & 73 & 105\\
+\midrule\multicolumn{7}{@{}l}{\emph{after deleting anomaly-coral}}\\
+cam-vf2 & w2048 & 20 & 30 & $\to$ coral/tpu & 18 & --\\
+ctrl-rpi4 & w256 & 100 & 10 & kernel & 2 & 1\\
+vib-vf2 & w4096 & 8 & 60 & $\to$ rpi4/litert & 33 & 58\\
+\bottomrule\end{tabular}

@@ -1,0 +1,10 @@
+2026-12-23 11:34 /dev/cu.usbserial-210398AE93601
+mlp64: load 0.24 s, exact 1000/1000, cycles 2260-2260 (45.2 us at 50 MHz), host round trip p50 15982 us p99 16202 us
+mlp128: load 0.33 s, exact 1000/1000, cycles 4204-4204 (84.1 us at 50 MHz), host round trip p50 15984 us p99 16215 us
+mlp256: load 0.64 s, exact 1000/1000, cycles 8632-8632 (172.6 us at 50 MHz), host round trip p50 15983 us p99 16225 us
+mlp512: load 1.75 s, exact 1000/1000, cycles 24920-24920 (498.4 us at 50 MHz), host round trip p50 15986 us p99 16199 us
+2026-12-23 11:42 /dev/cu.usbserial-210398AE93601
+mlp64: load 0.24 s, exact 1000/1000, cycles 2260-2260 (45.2 us at 50 MHz), host round trip p50 15986 us p99 16203 us
+mlp128: load 0.33 s, exact 1000/1000, cycles 4204-4204 (84.1 us at 50 MHz), host round trip p50 15985 us p99 16199 us
+mlp256: load 0.63 s, exact 1000/1000, cycles 8632-8632 (172.6 us at 50 MHz), host round trip p50 15984 us p99 16219 us
+mlp512: load 1.75 s, exact 1000/1000, cycles 24920-24920 (498.4 us at 50 MHz), host round trip p50 15980 us p99 16226 us

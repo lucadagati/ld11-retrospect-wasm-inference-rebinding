@@ -1,0 +1,16 @@
+[package]
+name = "r2-agent"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+r2-core = { path = "../r2-core" }
+anyhow = "1"
+wasmtime = { version = "49", default-features = false, features = ["cranelift", "runtime", "std", "parallel-compilation", "gc", "gc-drc"] }
+wasmtime-wasi = "49"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+hmac = "0.12"
+sha2 = "0.10"
+hex = "0.4"

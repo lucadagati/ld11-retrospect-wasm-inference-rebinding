@@ -1,0 +1,20 @@
+{"board":"rpi4","guest":"g-nn","result":{"model":"mlp64","n":1500,"wall_us_p50":13.3,"wall_us_p99":23.8,"nn_us_p50":11.8,"svc_us_p50":11.0,"check":3308236437476}}
+{"board":"rpi4","guest":"g-native","result":{"model":"mlp64","n":1500,"wall_us_p50":21.9,"wall_us_p99":30.1,"nn_us_p50":0.0,"svc_us_p50":0.0,"check":3308236437476}}
+{"board":"rpi4","guest":"g-nn","result":{"model":"mlp256","n":1500,"wall_us_p50":85.4,"wall_us_p99":110.2,"nn_us_p50":83.6,"svc_us_p50":83.0,"check":3264448927800}}
+{"board":"rpi4","guest":"g-native","result":{"model":"mlp256","n":1500,"wall_us_p50":185.0,"wall_us_p99":206.6,"nn_us_p50":0.0,"svc_us_p50":0.0,"check":3264448927800}}
+{"board":"rpi4","guest":"g-nn","result":{"model":"mlp1024","n":1500,"wall_us_p50":1031.2,"wall_us_p99":1177.6,"nn_us_p50":1018.6,"svc_us_p50":1015.0,"check":3225393234906}}
+{"board":"rpi4","guest":"g-native","result":{"model":"mlp1024","n":1500,"wall_us_p50":2368.9,"wall_us_p99":2495.9,"nn_us_p50":0.0,"svc_us_p50":0.0,"check":3225393234906}}
+{"board":"rpi4","guest":"g-nn","result":{"model":"mlp2048","n":300,"wall_us_p50":3854.0,"wall_us_p99":3970.6,"nn_us_p50":3833.1,"svc_us_p50":3829.0,"check":602956442076}}
+{"board":"rpi4","guest":"g-native","result":{"model":"mlp2048","n":300,"wall_us_p50":8983.9,"wall_us_p99":9167.5,"nn_us_p50":0.0,"svc_us_p50":0.0,"check":602956442076}}
+{"board":"rpi4","guest":"g-nn","result":{"model":"mlp4096","n":100,"wall_us_p50":15002.6,"wall_us_p99":15142.6,"nn_us_p50":14982.2,"svc_us_p50":14978.0,"check":208835298112}}
+{"board":"rpi4","guest":"g-native","result":{"model":"mlp4096","n":100,"wall_us_p50":35033.8,"wall_us_p99":35145.9,"nn_us_p50":0.0,"svc_us_p50":0.0,"check":208835298112}}
+{"board":"vf2","guest":"g-nn","result":{"model":"mlp64","n":1500,"wall_us_p50":52.0,"wall_us_p99":68.0,"nn_us_p50":45.3,"svc_us_p50":43.0,"check":3308236437476}}
+{"board":"vf2","guest":"g-native","model":"mlp64","error":"compile/run failure (Cranelift riscv64 ICE)"}
+{"board":"vf2","guest":"g-nn","result":{"model":"mlp256","n":1500,"wall_us_p50":389.3,"wall_us_p99":411.8,"nn_us_p50":381.3,"svc_us_p50":379.0,"check":3264448927800}}
+{"board":"vf2","guest":"g-native","model":"mlp256","error":"compile/run failure (Cranelift riscv64 ICE)"}
+{"board":"vf2","guest":"g-nn","result":{"model":"mlp1024","n":1500,"wall_us_p50":4816.4,"wall_us_p99":4872.4,"nn_us_p50":4806.4,"svc_us_p50":4804.0,"check":3225393234906}}
+{"board":"vf2","guest":"g-native","model":"mlp1024","error":"compile/run failure (Cranelift riscv64 ICE)"}
+{"board":"vf2","guest":"g-nn","result":{"model":"mlp2048","n":300,"wall_us_p50":18760.0,"wall_us_p99":18999.0,"nn_us_p50":18724.0,"svc_us_p50":18719.0,"check":602956442076}}
+{"board":"vf2","guest":"g-native","model":"mlp2048","error":"compile/run failure (Cranelift riscv64 ICE)"}
+{"board":"vf2","guest":"g-nn","result":{"model":"mlp4096","n":100,"wall_us_p50":73124.6,"wall_us_p99":73347.9,"nn_us_p50":73088.1,"svc_us_p50":73081.0,"check":208835298112}}
+{"board":"vf2","guest":"g-native","model":"mlp4096","error":"compile/run failure (Cranelift riscv64 ICE)"}

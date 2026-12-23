@@ -1,0 +1,239 @@
+"""Host side of the LD11 FPGA engine (eng.v): R2Q1 reader, bit-exact integer reference, packer and UART client.
+
+Pure Python 3, no dependencies (runs on the Mac mini and on the Linux boards). The integer semantics follow
+LD11/r2/crates/r2-core/src/r2q.rs exactly (TFLite fixed-point requantisation, int32 wrap-around).
+"""
+import os, select, struct, sys, time
+
+LANES = 16
+I32 = 1 << 32
+
+
+def wrap32(v):
+    v &= 0xFFFFFFFF
+    return v - I32 if v & 0x80000000 else v
+
+
+# ---------------------------------------------------------------- R2Q1 models
+class Layer:
+    __slots__ = ("inn", "out", "zin", "zout", "relu", "mult", "shift", "bias", "w")
+
+
+def load_r2q(path_or_bytes):
+    b = path_or_bytes if isinstance(path_or_bytes, (bytes, bytearray)) else open(path_or_bytes, "rb").read()
+    if b[:4] != b"R2Q1":
+        raise ValueError("not an R2Q1 model (only fully connected models are supported)")
+    n = struct.unpack_from("<I", b, 4)[0]; o = 8; L = []
+    for _ in range(n):
+        l = Layer()
+        l.inn, l.out, l.zin, l.zout, r = struct.unpack_from("<IIiii", b, o); o += 20
+        l.relu = bool(r)
+        l.mult = list(struct.unpack_from("<%di" % l.out, b, o)); o += 4 * l.out
+        l.shift = list(struct.unpack_from("<%di" % l.out, b, o)); o += 4 * l.out
+        l.bias = list(struct.unpack_from("<%di" % l.out, b, o)); o += 4 * l.out
+        l.w = struct.unpack_from("<%db" % (l.out * l.inn), b, o); o += l.out * l.inn
+        L.append(l)
+    if o != len(b):
+        raise ValueError("trailing bytes in model")
+    return L
+
+
+def save_r2q(L):
+    b = bytearray(b"R2Q1" + struct.pack("<I", len(L)))
+    for l in L:
+        b += struct.pack("<IIiii", l.inn, l.out, l.zin, l.zout, int(l.relu))
+        b += struct.pack("<%di" % l.out, *l.mult) + struct.pack("<%di" % l.out, *l.shift)
+        b += struct.pack("<%di" % l.out, *l.bias) + struct.pack("<%db" % (l.out * l.inn), *l.w)
+    return bytes(b)
+
+
+# ---------------------------------------------------------------- reference (r2q.rs)
+def srdhm(a, b):
+    if a == -(1 << 31) and b == -(1 << 31):
+        return (1 << 31) - 1
+    ab = a * b
+    t = ab + ((1 << 30) if ab >= 0 else 1 - (1 << 30))
+    q = abs(t) >> 31                       # i64 division by 2^31 truncates toward zero
+    return wrap32(q if t >= 0 else -q)
+
+
+def rdivpot(x, e):
+    if e == 0:
+        return x
+    mask = wrap32((1 << e) - 1)
+    rem = x & mask
+    thr = (mask >> 1) + (1 if x < 0 else 0)
+    return (x >> e) + (1 if rem > thr else 0)
+
+
+def mbqm(x, m, sh):
+    left, right = max(sh, 0), max(-sh, 0)
+    return rdivpot(srdhm(wrap32(x << left), m), right)
+
+
+def ref_layer(l, x):
+    lo = l.zout if l.relu else -128
+    xs = [v - l.zin for v in x]
+    y = []
+    for o in range(l.out):
+        row = l.w[o * l.inn:(o + 1) * l.inn]
+        acc = wrap32(l.bias[o] + sum(a * b for a, b in zip(row, xs)))
+        v = mbqm(acc, l.mult[o], l.shift[o]) + l.zout
+        y.append(max(lo, min(127, v)))
+    return y
+
+
+def ref_infer(L, x):
+    a = list(x)
+    for l in L:
+        a = ref_layer(l, a)
+    return a
+
+
+# ---------------------------------------------------------------- packing for eng.v
+CAP = dict(wd=20480, act=1024, ch=2048, layers=4)
+
+
+def plan(L, cap=CAP):
+    """Lane offsets, channel offsets and capacity check. Returns (woff, coff, lane_depth, channels)."""
+    if not 1 <= len(L) <= cap["layers"]:
+        raise ValueError("%d layers (engine: 1..%d)" % (len(L), cap["layers"]))
+    woff, coff, w, c = [], [], 0, 0
+    for i, l in enumerate(L):
+        if i and l.inn != L[i - 1].out:
+            raise ValueError("layer %d input %d != previous output %d" % (i, l.inn, L[i - 1].out))
+        if max(l.inn, l.out) > cap["act"]:
+            raise ValueError("layer %d is %dx%d, activation buffer is %d" % (i, l.inn, l.out, cap["act"]))
+        woff.append(w); coff.append(c)
+        w += -(-l.out // LANES) * l.inn; c += l.out
+    if w > cap["wd"]:
+        raise ValueError("weights need %d bytes per lane, engine has %d" % (w, cap["wd"]))
+    if c > cap["ch"]:
+        raise ValueError("%d output channels, engine has %d" % (c, cap["ch"]))
+    return woff, coff, w, c
+
+
+def fits(L, cap=CAP):
+    try:
+        plan(L, cap); return True
+    except ValueError:
+        return False
+
+
+def _cmd(c, addr, data):
+    return bytes([ord(c)]) + struct.pack("<I", addr)[:3] + struct.pack("<I", len(data))[:3] + bytes(data)
+
+
+def pack(L, cap=CAP, chunk=4096):
+    """Command stream that loads a model: list of byte strings, each answered by b'k'."""
+    woff, coff, _, _ = plan(L, cap)
+    cmds, cfg = [], bytearray(64)
+    for i, l in enumerate(L):
+        p = -(-l.out // LANES)
+        struct.pack_into("<HHHbbBBHH", cfg, 16 * i, l.inn, l.out, p, l.zin, l.zout, int(l.relu),
+                         int(i == len(L) - 1), woff[i], coff[i])
+        wb = bytearray(p * l.inn * LANES)       # lane c, address woff + pass*in + j  ->  byte (pass*in + j)*16 + c
+        for o in range(l.out):
+            ps, c = divmod(o, LANES)
+            base = ps * l.inn * LANES + c
+            row = l.w[o * l.inn:(o + 1) * l.inn]
+            for j in range(l.inn):
+                wb[base + j * LANES] = row[j] & 0xFF
+        for s in range(0, len(wb), chunk * LANES):
+            cmds.append(_cmd("W", woff[i] + s // LANES, wb[s:s + chunk * LANES]))
+        cmds.append(_cmd("B", coff[i], struct.pack("<%di" % l.out, *l.bias)))
+        cmds.append(_cmd("M", coff[i], struct.pack("<%di" % l.out, *l.mult)))
+        cmds.append(_cmd("S", coff[i], struct.pack("<%db" % l.out, *[max(-128, min(127, s)) for s in l.shift])))
+    cmds.append(_cmd("C", 0, cfg))
+    return cmds
+
+
+# ---------------------------------------------------------------- UART client
+DEFAULT_DEV = "/dev/cu.usbserial-210398AE93601" if sys.platform == "darwin" else "/dev/ttyUSB1"
+
+
+def _ftdi_latency_darwin(ms, port=2, vid=0x0403, pid=0x6010):
+    """macOS: the Apple FTDI driver keeps the 16 ms default latency timer and offers no knob. Send the FTDI vendor
+    request SET_LATENCY_TIMER (0x09) for channel B (wIndex 2) on endpoint 0 via libusb, which works while the driver
+    keeps the serial port; must run after the port is opened. Measured 2026-12-23: round trip 16.0 -> 1.0 ms (mlp256).
+    Returns the timer read back in ms, or None if pyusb/libusb are not available (then the default stays)."""
+    try:
+        import usb.core, usb.backend.libusb1 as B
+        lib = next((p for p in ("/opt/homebrew/lib/libusb-1.0.0.dylib", "/usr/local/lib/libusb-1.0.0.dylib") if os.path.exists(p)), None)
+        be = B.get_backend(find_library=(lambda x: lib) if lib else None)
+        dev = usb.core.find(idVendor=vid, idProduct=pid, backend=be)
+        if dev is None:
+            return None
+        dev.ctrl_transfer(0x40, 0x09, ms, port, None)
+        return dev.ctrl_transfer(0xC0, 0x0A, 0, port, 1)[0]
+    except Exception as e:
+        print("warning: FTDI latency timer not set (%s); calls will take ~16 ms" % e, file=sys.stderr)
+        return None
+
+
+class Engine:
+    def __init__(self, dev=DEFAULT_DEV, baud=2000000, mhz=50.0):
+        import termios
+        self.mhz = mhz
+        self.fd = fd = os.open(dev, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
+        t = termios.tcgetattr(fd); t[0] = t[1] = t[3] = 0; t[2] = termios.CS8 | termios.CREAD | termios.CLOCAL
+        t[6][termios.VMIN] = 0; t[6][termios.VTIME] = 0
+        if sys.platform == "darwin":
+            t[4] = t[5] = termios.B115200; termios.tcsetattr(fd, termios.TCSANOW, t)
+            import fcntl
+            fcntl.ioctl(fd, 0x80045402, struct.pack("<I", baud))        # IOSSIOSPEED: any baud rate
+            self.latency_ms = _ftdi_latency_darwin(1)                    # 16 ms -> 1 ms (None if pyusb/libusb missing)
+        else:
+            sp = getattr(termios, "B%d" % baud); t[4] = t[5] = sp; termios.tcsetattr(fd, termios.TCSANOW, t)
+            lt = "/sys/bus/usb-serial/devices/%s/latency_timer" % os.path.basename(dev)
+            try:
+                open(lt, "w").write("1")                                   # FTDI latency timer 16 ms -> 1 ms
+            except OSError:
+                pass
+        time.sleep(0.05); termios.tcflush(fd, termios.TCIOFLUSH)
+        self.model = None
+
+    def close(self):
+        os.close(self.fd)
+
+    def _wr(self, b):
+        while b:
+            try:
+                k = os.write(self.fd, b); b = b[k:]
+            except BlockingIOError:
+                select.select([], [self.fd], [], 0.05)
+
+    def _rd(self, n, to=2.0):
+        b, end = b"", time.time() + to
+        while len(b) < n:
+            left = end - time.time()
+            if left <= 0:
+                raise TimeoutError("expected %d bytes, got %d (%r)" % (n, len(b), b))
+            r, _, _ = select.select([self.fd], [], [], min(left, 0.05))
+            if r:
+                b += os.read(self.fd, n - len(b))
+        return b
+
+    def probe(self):
+        self._wr(b"P"); r = self._rd(9)
+        if r[:2] != b"K\x02":
+            raise RuntimeError("LD11 engine not found (got %r)" % r)
+        lanes, wd, act, ch = struct.unpack("<BHHH", r[2:])
+        return dict(lanes=lanes, wd=wd, act=act, ch=ch, layers=4)
+
+    def load(self, L, name=None):
+        """Load a model; returns the load time in seconds."""
+        t0 = time.perf_counter()
+        for c in pack(L):
+            self._wr(c)
+            if self._rd(1, 10) != b"k":
+                raise RuntimeError("load not acknowledged")
+        self.model, self.L = name, L
+        self.in0, self.nout = L[0].inn, L[-1].out
+        return time.perf_counter() - t0
+
+    def infer(self, x):
+        """x: sequence of int8 values. Returns (y list of int8, engine cycles)."""
+        self._wr(b"I" + struct.pack("<%db" % self.in0, *x))
+        r = self._rd(self.nout + 4)
+        return list(struct.unpack("<%db" % self.nout, r[:self.nout])), struct.unpack("<I", r[self.nout:])[0]
