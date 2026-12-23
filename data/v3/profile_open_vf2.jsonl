@@ -1,0 +1,11 @@
+{"backend":"r2q","cpu_ms_per_req":0.15090543259557343,"model":"mlp64","n":800,"node":"vf2","p50_us":168.0,"p99_us":278.0,"rate_hz":100.0,"svc_p50_us":45.0}
+{"backend":"fpga","cpu_ms_per_req":0.2012072434607646,"model":"mlp64","n":800,"node":"vf2","p50_us":1492.0,"p99_us":2663.0,"rate_hz":100.0,"svc_p50_us":45.0}
+{"backend":"r2q","cpu_ms_per_req":0.23138832997987926,"model":"mlp128","n":800,"node":"vf2","p50_us":247.0,"p99_us":352.0,"rate_hz":100.0,"svc_p50_us":124.0}
+{"backend":"fpga","cpu_ms_per_req":0.2012072434607646,"model":"mlp128","n":800,"node":"vf2","p50_us":1506.0,"p99_us":2742.0,"rate_hz":100.0,"svc_p50_us":84.0}
+{"backend":"r2q","cpu_ms_per_req":0.49295774647887325,"model":"mlp256","n":800,"node":"vf2","p50_us":505.0,"p99_us":632.0,"rate_hz":100.0,"svc_p50_us":382.0}
+{"backend":"fpga","cpu_ms_per_req":0.21333333333333335,"model":"mlp256","n":605,"node":"vf2","p50_us":1622.0,"p99_us":2789.0,"rate_hz":74.23266620848615,"svc_p50_us":173.0}
+{"backend":"r2q","cpu_ms_per_req":1.426991150442478,"model":"mlp512","n":730,"node":"vf2","p50_us":1436.0,"p99_us":1702.0,"rate_hz":90.88967356973738,"svc_p50_us":1308.0}
+{"backend":"fpga","cpu_ms_per_req":0.19151846785225718,"model":"mlp512","n":595,"node":"vf2","p50_us":1960.0,"p99_us":99675.0,"rate_hz":71.0883628350039,"svc_p50_us":498.0}
+{"backend":"r2q","cpu_ms_per_req":5.0,"model":"mlp1024","n":202,"node":"vf2","p50_us":4989.0,"p99_us":5281.0,"rate_hz":24.62741795067867,"svc_p50_us":4842.0}
+{"backend":"r2q","cpu_ms_per_req":19.384615384615383,"model":"mlp2048","n":44,"node":"vf2","p50_us":19509.0,"p99_us":19712.0,"rate_hz":6.383079222949467,"svc_p50_us":19289.0}
+{"backend":"r2q","cpu_ms_per_req":74.61538461538461,"model":"mlp4096","n":35,"node":"vf2","p50_us":75249.0,"p99_us":104208.0,"rate_hz":5.0,"svc_p50_us":73685.0}

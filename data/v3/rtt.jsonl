@@ -1,0 +1,4 @@
+{"from":"rpi4","min_us":2254,"p50_us":3621,"p99_us":8216,"to":"vf2"}
+{"from":"rpi4","min_us":4829,"p50_us":8903,"p99_us":98574,"to":"coral"}
+{"from":"vf2","min_us":2596,"p50_us":5847,"p99_us":12514,"to":"rpi4"}
+{"from":"vf2","min_us":4137,"p50_us":6409,"p99_us":91904,"to":"coral"}

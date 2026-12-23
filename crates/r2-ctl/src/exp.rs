@@ -140,6 +140,73 @@ pub fn gen_accel(rng: &mut Rng, t: &Tables, be: &HashMap<String, Vec<String>>) -
     apps
 }
 
+/// E5b (PREREG D5): accelerator mix on a CPU-bound VisionFive. One or two CNN functions (which the FPGA cannot run)
+/// and two or three MLP functions share the VisionFive; their joint CPU demand is 0.9, 1.1 or 1.3 times its cores,
+/// so meeting the objectives needs moving MLPs to the FPGA (one resident model) or CNNs to a remote engine.
+/// Rates follow the measured capacities (open-loop occupancy), with no fixed cap below them.
+pub fn gen_accel2(rng: &mut Rng, t: &Tables, be: &HashMap<String, Vec<String>>) -> Vec<AppReq> {
+    let home = "vf2".to_string();
+    let (Some(&cores), true) = (t.cores.get(&home), be.get(&home).map(|v| v.iter().any(|b| b == "fpga")).unwrap_or(false)) else { return vec![] };
+    let occ = |b: &str, m: &str| t.prof.get(&(home.clone(), b.to_string(), m.to_string())).map(|e| e.occ_us);
+    let best_idle = |m: &str| t.candidates(&home, be).iter().filter_map(|c| {
+        let r = Tables::resource(&home, c);
+        let e = t.prof.get(&(r.0, r.1, m.to_string()))?;
+        let net = match c { r2_core::proto::Binding::Remote { peer, .. } => t.rtt.get(&(home.clone(), peer.clone()))?.1, _ => 0.0 };
+        Some(e.p99_us + net)
+    }).fold(f64::INFINITY, f64::min);
+    let pick_slo = |rng: &mut Rng, m: &str, set: &[f64]| -> Option<f64> {
+        let b = best_idle(m);
+        let s: Vec<f64> = set.iter().cloned().filter(|s| *s * 1e3 >= 1.3 * b).collect();
+        if s.is_empty() { None } else { Some(s[(rng.next() as usize) % s.len().min(2)]) }
+    };
+    let n_cnn = 1 + (rng.next() % 2) as usize;
+    let n_mlp = 2 + (rng.next() % 2) as usize;
+    let u = rng.pick(&[1.2, 1.5, 1.8]);
+    let mut apps = vec![];
+    let mut mlp_cpu = 0.0;
+    for _ in 0..n_mlp {
+        let m = rng.pick(&["mlp128", "mlp256", "mlp512"].map(String::from));
+        let (Some(cpu), Some(fp)) = (occ("r2q", &m), occ("fpga", &m)) else { continue };
+        let f = rng.pick(&[0.3, 0.45, 0.6]);
+        let rate = (f * 1e6 / fp).round().max(1.0);
+        let Some(slo) = pick_slo(rng, &m, &[2.0, 5.0, 10.0]) else { continue };
+        mlp_cpu += rate * cpu / 1e6;
+        apps.push(AppReq { id: format!("a{}", apps.len()), home: home.clone(), model: m, rate_hz: rate, slo_ms: slo });
+    }
+    // CNNs take the rest of the target CPU demand, at least 0.3 cores each
+    let left = ((u * cores as f64 - mlp_cpu) / n_cnn as f64).max(0.3);
+    for _ in 0..n_cnn {
+        let m = rng.pick(&["cnn16", "cnn32"].map(String::from));
+        let Some(cpu) = occ("r2q", &m) else { continue };
+        let rate = (left * 1e6 / cpu).round().max(1.0);
+        let Some(slo) = pick_slo(rng, &m, &[10.0, 20.0, 50.0, 100.0]) else { continue };
+        apps.push(AppReq { id: format!("a{}", apps.len()), home: home.clone(), model: m, rate_hz: rate, slo_ms: slo });
+    }
+    // PREREG D5 amendment: the Pi carries its own CNN load (0.8 or 1.0 x its cores), so that it is not an idle
+    // offload target and the FPGA is the spare capacity of the edge for MLPs
+    let pi = "rpi4".to_string();
+    if let (Some(&pc), Some(pbe)) = (t.cores.get(&pi), be.get(&pi)) {
+        let up = rng.pick(&[1.0, 1.2]);
+        let n_pi = 1 + (rng.next() % 2) as usize;
+        for _ in 0..n_pi {
+            let m = rng.pick(&["cnn16", "cnn32"].map(String::from));
+            let Some(cpu) = t.prof.get(&(pi.clone(), "r2q".to_string(), m.clone())).map(|e| e.occ_us) else { continue };
+            let rate = (up * pc as f64 / n_pi as f64 * 1e6 / cpu).round().max(1.0);
+            let b = t.candidates(&pi, be).iter().filter_map(|c| {
+                let r = Tables::resource(&pi, c);
+                let e = t.prof.get(&(r.0, r.1, m.clone()))?;
+                let net = match c { r2_core::proto::Binding::Remote { peer, .. } => t.rtt.get(&(pi.clone(), peer.clone()))?.1, _ => 0.0 };
+                Some(e.p99_us + net)
+            }).fold(f64::INFINITY, f64::min);
+            let sl: Vec<f64> = [10.0, 20.0, 50.0, 100.0].into_iter().filter(|s| *s * 1e3 >= 1.3 * b).collect();
+            if sl.is_empty() || pbe.is_empty() { continue; }
+            let slo = sl[(rng.next() as usize) % sl.len().min(2)];
+            apps.push(AppReq { id: format!("a{}", apps.len()), home: pi.clone(), model: m, rate_hz: rate, slo_ms: slo });
+        }
+    }
+    apps
+}
+
 pub fn gen_scenario_f(rng: &mut Rng, t: &Tables, be: &HashMap<String, Vec<String>>, stress: bool, cnn: bool) -> Vec<AppReq> {
     let n = 3 + (rng.next() % 4) as usize;
     // functions live at the edge: fog hosts that serve only workers (agent --no-native, no r2q) are never homes.
@@ -242,6 +309,8 @@ pub fn exp_place(ctl: &Ctl, args: &[String], arg: &dyn Fn(&str, &str) -> String)
     let dur: f64 = arg("--dur", "12").parse()?;
     let warm: f64 = arg("--warm", "3").parse()?;
     let conc: u32 = arg("--conc", "4").parse()?;
+    // --dry 1: print the scenarios and the plans without running them (design check on a pilot seed, PREREG D5)
+    let dry = arg("--dry", "0") == "1";
     let start: usize = arg("--start", "0").parse()?;
     let family = arg("--family", "mixed");
     let policies: Vec<String> = arg("--policies", "ours,ours-local,local,accel-fit,greedy,random,ours-noq,ours-nonet").split(',').map(String::from).collect();
@@ -262,9 +331,9 @@ pub fn exp_place(ctl: &Ctl, args: &[String], arg: &dyn Fn(&str, &str) -> String)
     let mut tfb = t.clone();
     let mut rng = Rng(seed);
     for sc in 0..nsc {
-        let apps = if family == "crowd" { gen_crowd(&mut rng, &tg, &be) } else if family == "accel" { gen_accel(&mut rng, &tg, &be) } else { gen_scenario_f(&mut rng, &tg, &be, family.contains("stress"), family.starts_with("cnn")) };
+        let apps = if family == "crowd" { gen_crowd(&mut rng, &tg, &be) } else if family == "accel" { gen_accel(&mut rng, &tg, &be) } else if family == "accel2" { gen_accel2(&mut rng, &tg, &be) } else { gen_scenario_f(&mut rng, &tg, &be, family.contains("stress"), family.starts_with("cnn")) };
         if sc < start { continue; }
-        refresh_rtt(ctl, &mut t, 100);
+        if !dry { refresh_rtt(ctl, &mut t, 100); }
         tfb.rtt = t.rtt.clone();
         for pol in &policies {
             let asg = match pol.as_str() {
@@ -281,6 +350,13 @@ pub fn exp_place(ctl: &Ctl, args: &[String], arg: &dyn Fn(&str, &str) -> String)
                 "random" => plan_random(&t, &apps, &be, seed * 1000 + sc as u64),
                 p => bail!("policy {p}"),
             };
+            if dry {
+                let pd = predict(&t, &apps, &asg, Variant::Full);
+                for (i, a) in apps.iter().enumerate() {
+                    println!("{}", json!({"scenario": sc, "policy": pol, "app": a.id, "model": a.model, "rate_hz": a.rate_hz, "slo_ms": a.slo_ms, "binding": Tables::spec(&asg[i]), "resource": format!("{}:{}", Tables::resource(&a.home, &asg[i]).0, Tables::resource(&a.home, &asg[i]).1), "pred_p99_ms": if pd[i].is_finite() { pd[i] } else { -1.0 }}));
+                }
+                continue;
+            }
             let pred = if pol == "ours-fb" { predict(&tfb, &apps, &asg, Variant::Full) } else { predict(&t, &apps, &asg, Variant::Full) };
             let tag = format!("s{sc}{}", pol.replace('-', ""));
             cooldown(ctl, 240);

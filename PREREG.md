@@ -145,3 +145,51 @@ Consequences:
 - Correction to D1: the "from the Pi over WiFi p50 2.9 ms" figure was taken while the VisionFive still had its cable
   up. With both boards on WiFi (the campaign set-up), E1 gives p50 4.8-5.4 ms and p99 10-15 ms for
   `rpi4 → remote:vf2:fpga` on mlp64-512 (`profile.jsonl`, `fpga_agent.jsonl`).
+
+**D5 (2026-12-24, after E5, before E5b): E5 outcome, lost row file, re-run, and a new accelerator family.**
+- *E5 ran as registered* (22:28-00:07, seed 51, 60 scenarios, 4 policies). The pre-registered analysis was run once
+  on the complete file (1200 rows). Its outputs, as recorded:
+  - share of functions meeting the objective: ours 99.7 %, local 99.3 %, least-loaded 98.0 %, greedy 0.0 %;
+  - H2: ours - least-loaded +1.7 pp (Holm p = 0.109, not supported); ours - greedy +99.7 pp (Holm p < 0.001);
+  - H3: no function was bound to the FPGA by any policy (n = 0), so H3 could not be tested.
+- *Design failure, found in that analysis.* `gen_accel` caps the rate at 400 Hz, and the cap bound all 1200
+  functions. At 400 Hz the Pi and the VisionFive serve every function locally (the `local` policy meets 99.3 %),
+  so the FPGA is never needed. Greedy picks LiteRT, the fastest engine at idle, whose single-process worker
+  saturates at that rate (about 77 000 dropped requests). The cap predates the registration and was not checked
+  against the measured capacities: an error of the design, not of the system. E5 is reported as run, with this
+  explanation.
+- *Lost rows.* At 00:35 a code sync from the Mac (`lxc push`, rsync without `--update`) overwrote
+  `data/v3/place_accel.jsonl` with a 20-row partial copy taken at 22:35. The per-function rows of E5 are lost; the
+  per-scenario log `.run/accel.log` survives. The same push replaced the controller inventory with an October copy,
+  restored from `inventory.json.bak-20261223d` before any later run read it (E2 had loaded it at start). The sync
+  tool now uses `--update` (never overwrites a newer file on the other side).
+  - E5 is re-run unchanged (same seed, script and policies) to restore the data. The re-run is the published E5;
+    any difference from the outputs above is reported.
+- *E5b (new, confirmatory for H2b/H3b).* Family `accel2` (`gen_accel2` in `crates/r2-ctl/src/exp.rs`):
+  - every function on the VisionFive: one or two CNN functions (cnn16/cnn32, which the FPGA cannot run) and two or
+    three MLP functions (mlp128/256/512);
+  - MLP rates 0.3/0.45/0.6 x the FPGA's open-loop capacity for that model; CNN rates set so that the joint CPU
+    demand is 0.9, 1.1 or 1.3 x the VisionFive's cores; objectives 2-10 ms (MLP) and 10-100 ms (CNN), filtered at
+    1.3 x the best idle p99 as in the other families;
+  - 60 scenarios, seed 52, policies `ours,least-loaded,greedy,local`, output `data/v3/place_accel2.jsonl`,
+    script `scripts/run_accel2.sh`, marker `.run/accel2.done`.
+  - **H2b**: ours meets the objective for more functions than least-loaded and than greedy; two-sided Wilcoxon,
+    Holm over the two, alpha 0.05.
+  - **H3b**: |pred_p99 - p99| / p99 is smaller on `vf2:fpga` than on `coral:tpu` (functions under ours and
+    least-loaded); one-sided Mann-Whitney, alpha 0.05. If either group has fewer than 10 functions, H3b is
+    reported as not testable.
+  - *Design check before the run*, on pilot seed 99, with `exp-place --dry 1` (plans only, nothing is run or
+    analysed). Criterion: `ours` binds at least one function to the FPGA in at least a third of the scenarios. If it
+    does not, only the load multipliers may change; the change is recorded here before seed 52 is run.
+- *Design check of E5b (2026-12-24 00:45-00:55), pilot seed 99, 30 scenarios, plans only.* The criterion
+  (`ours` binds a function to the FPGA in at least a third of the scenarios) failed three times:
+  1. as registered above: `ours` used the FPGA in 0 of 30 scenarios (it moved the CNNs to the idle Pi);
+     `local` was predicted to meet 7 % of the objectives, `least-loaded` used the FPGA in 6 scenarios;
+  2. with the Pi carrying its own CNN load (0.8/1.0 x its cores; a structural change, recorded here): 0 of 30;
+  3. with higher loads (VisionFive 1.2/1.5/1.8, Pi 1.0/1.2 x cores): 0 of 30, with `ours` predicted to meet 92 %
+     of the objectives through the Pi's CPU and LiteRT.
+  On this testbed the FPGA engine (UART, open-loop occupancy 1.5-2.0 ms, one resident model) is dominated for the
+  planner: at idle the VisionFive's own CPU is faster, and under load other engines have more capacity. **E5b is
+  therefore not run** and seed 52 is not used. H2b/H3b are withdrawn; the paper reports E5 (null for H2 against
+  least-loaded, H3 not testable), the FPGA characterisation of E1, and this design check as the reason why the FPGA
+  is not chosen. `gen_accel2` stays in the code with the last multipliers, for reproducibility of the check.
