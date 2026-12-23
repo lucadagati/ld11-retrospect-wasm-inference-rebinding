@@ -83,7 +83,19 @@ impl Ctl {
         let d = self.dev(name)?;
         let e = d.enrolled.as_ref().ok_or_else(|| anyhow!("{name} not enrolled"))?;
         let cfg = client_config(&self.ident, pinset(&[e.cert_sha]), None)?;
-        self.dial(&d.addr, cfg, Duration::from_secs(5))
+        // The VPN path to a board on WiFi can stall for a few seconds (relayed Tailscale path): retry the
+        // connection, which is safe because nothing has been sent yet. A failure after connecting is not retried.
+        let mut last = None;
+        for attempt in 0..4 {
+            match self.dial(&d.addr, cfg.clone(), Duration::from_secs(10)) {
+                Ok(c) => return Ok(c),
+                Err(err) => {
+                    last = Some(err);
+                    std::thread::sleep(Duration::from_secs(1 << attempt));
+                }
+            }
+        }
+        Err(last.unwrap())
     }
 
     pub fn rpc(&self, name: &str, r: &Req) -> Result<Resp> {

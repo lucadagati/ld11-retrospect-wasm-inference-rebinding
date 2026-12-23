@@ -121,3 +121,27 @@ Consequences:
   configurations whose break-even delay is the same under real and emulated impairment, (b) the median and range
   of the per-point difference of the p50 (real minus emulated), and (c) attainment and median per-second p99 in
   the fault window of the failover runs.
+
+**D4 (2026-12-23, after E1, before E2-E5): E1 completed for the VisionFive 2; one correction to D1.**
+- With `end1` down, the controller reaches the boards through a Tailscale relay (DERP, about 90 ms; the boards talk
+  to each other directly on the LAN). In `profile-all`, 23 calls *from* the VisionFive failed to open their control
+  connection within 5 s ("connection timed out"): its local `r2q` rows for mlp512-4096 and the five CNNs, its `fpga`
+  rows (mlp64-512) and `remote:rpi4:r2q` for mlp64/128. No measurement was involved: the connection never opened.
+- Fix: `Ctl::connect` now retries the connection up to four times (timeout 10 s, back-off 1-8 s). Nothing has
+  been sent before the connection opens, so the retry cannot repeat a request.
+- The retry was not enough: the VisionFive's relayed link dropped its DERP connection 11 times in 90 minutes
+  (the Pi's and the Mac mini's Tailscale paths are direct and had none), and 3 rows failed again. The controller
+  now reaches the VisionFive agent through the fog host, which shares the LAN with the boards
+  (`scripts/vf2_tunnel.sh`: ssh forward 127.0.0.1:17000 → 192.168.0.149:7000 via the Mac mini; inventory address
+  changed, backup `inventory.json.bak-20261223d`; ssh to the VisionFive likewise via ProxyJump). This is the same
+  pattern already used for the Coral board. Only controller-agent RPCs take this path; the requests between boards,
+  which are what the experiments measure, are unchanged. TLS still pins the agent certificate end to end.
+- `scripts/run_e1_fill.sh` re-measures exactly those 23 rows with the same request (`scripts/profile_fill.py`,
+  same fields, appended to `data/v3/profile.jsonl`; the file before the fill is kept as `profile.jsonl.pre_fill`).
+  It then runs `profile-open` on the VisionFive alone and appends the open-loop rows that were missing
+  (`profile_open.jsonl.pre_fill` kept).
+- The other errors in the E1 log are expected and also absent in October: the Coral board cannot reach the LAN
+  (no `coral remote:*` rows), and the FPGA engine rejects CNNs and MLPs wider than 512.
+- Correction to D1: the "from the Pi over WiFi p50 2.9 ms" figure was taken while the VisionFive still had its cable
+  up. With both boards on WiFi (the campaign set-up), E1 gives p50 4.8-5.4 ms and p99 10-15 ms for
+  `rpi4 → remote:vf2:fpga` on mlp64-512 (`profile.jsonl`, `fpga_agent.jsonl`).

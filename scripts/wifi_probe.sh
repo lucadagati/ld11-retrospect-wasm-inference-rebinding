@@ -28,7 +28,7 @@ while :; do
       /beacon signal avg:/{bs=num($0)} /^[ \t]*signal:/{if(sg=="")sg=num($0)}
       END{if(bs=="")bs=sg; printf "%s %s %s %s %s", (r==""?"null":r), (f==""?"null":f), (tb==""?"null":tb), (rb==""?"null":rb), (bs==""?"null":bs)}')
   else D="null null null null null"; fi
-  echo "$T $H $IF $P $C $D" | awk '{printf "{\"t\":%s,\"host\":\"%s\",\"if\":\"%s\",\"quality\":%s,\"signal_dbm\":%s,\"proc_retry\":%s,\"tx_packets\":%s,\"rx_packets\":%s,\"tx_errors\":%s,\"tx_dropped\":%s,\"iw_tx_retries\":%s,\"iw_tx_failed\":%s,\"tx_mbps\":%s,\"rx_mbps\":%s,\"beacon_dbm\":%s}\n",$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15}'
+  echo "$T $H $IF $P $C $D" | awk '{printf "{\"t\":%s,\"host\":\"%s\",\"if\":\"%s\",\"quality\":%s,\"signal_dbm\":%s,\"proc_retry\":%s,\"tx_packets\":%s,\"rx_packets\":%s,\"tx_errors\":%s,\"tx_dropped\":%s,\"iw_tx_retries\":%s,\"iw_tx_failed\":%s,\"tx_mbps\":%s,\"rx_mbps\":%s,\"beacon_dbm\":%s}\n",$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15}' || exit 0   # controller side gone (closed pipe): stop, do not linger
   sleep IVAL
 done
 EOF
