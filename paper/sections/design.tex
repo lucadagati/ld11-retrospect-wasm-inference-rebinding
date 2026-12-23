@@ -18,8 +18,8 @@
 % ---------------- continuum tiers ----------------
 \fill[band, fill=blue!4]   (-1.0,5.75) rectangle (23.0,7.05);
 \fill[band, fill=gray!7]   (-1.0,4.30) rectangle (23.0,5.65);
-\fill[band, fill=orange!4] (-1.0,0.55) rectangle (23.0,4.20);
-\node[tier] at (-0.6,6.40) {Cloud}; \node[tier] at (-0.6,4.98) {Fog}; \node[tier] at (-0.6,2.38) {Edge};
+\fill[band, fill=orange!4] (-1.0,0.15) rectangle (23.0,4.20);
+\node[tier] at (-0.6,6.40) {Cloud}; \node[tier] at (-0.6,4.98) {Fog}; \node[tier] at (-0.6,2.18) {Edge};
 % ---------------- cloud: controller ----------------
 \node[ctl] (op) at (2.6,6.40) {K8s operator\\\texttt{Application}/\texttt{Device} CRs};
 \node[ctl] (pl) at (7.2,6.40) {planner\\open-loop profiles, probes, M/G/$k$};
@@ -41,11 +41,12 @@
   \draw[ctlarr] (\x,5.38) -- (A\i.north);
 }
 \node[eng] (n1) at (1.45,1.45) {native kernel}; \node[wrk] (w1) at (3.75,1.45) {LiteRT worker};
-\node[eng] (n2) at (8.4,1.45) {native kernel};
+\node[eng] (n2) at (7.25,1.45) {native kernel}; \node[wrk] (w2) at (9.55,1.45) {FPGA worker};
+\node[hw] (h2) at (9.55,0.55) {Artix-7 INT8 engine (USB)};
 \node[eng] (n3) at (14.25,1.45) {native kernel}; \node[wrk] (w3) at (16.55,1.45) {Edge TPU worker};
 \node[hw] (t3) at (19.4,1.45) {Edge TPU (USB)};
-\foreach \c/\e in {c1/n1, c1/w1, c2/n2, c3/n3, c3/w3} \draw[flow] (\c.south -| \e.north) -- (\e.north);
-\draw[flow] (w3.east) -- (t3.west);
+\foreach \c/\e in {c1/n1, c1/w1, c2/n2, c2/w2, c3/n3, c3/w3} \draw[flow] (\c.south -| \e.north) -- (\e.north);
+\draw[flow] (w3.east) -- (t3.west); \draw[flow] (w2.south) -- (h2.north);
 \node[font=\scriptsize\itshape, align=center] at (21.6,1.45) {dashed: separate\\process, loopback};
 % ---------------- remote bindings ----------------
 \draw[remarr2] (c1.east) -- node[above, inner sep=1pt]{peer calls} (A2.west |- c1.east);
@@ -54,12 +55,8 @@
 \draw[remarr] ([xshift=5mm]relay.south) |- (A3.west |- c3.east);
 \node[color=red!60!black, align=center, inner sep=1pt] at (11.9,1.4) {calls from Pi and VF2;\\Coral has no route back};
 % ---------------- fog: FPGA host ----------------
-\node[wrk] (wf) at (18.6,4.85) {FPGA worker};
-\node[hw] (hf) at (21.3,4.85) {Artix-7 INT8 engine};
-\draw[flow] (wf.east) -- node[above, inner sep=1pt]{USB} (hf.west);
-\node[draw, dashed, gray, rounded corners=3pt, fit=(wf)(hf), inner sep=3pt, label={[font=\scriptsize\itshape, inner sep=1pt]above:desktop host, no agent (Section~\ref{sec:eval-fpga})}] {};
 \end{tikzpicture}}
-\caption{Architecture across the compute continuum. The cloud tier holds the control plane (declarative state, planning, monitoring and trust), the optional fog tier holds relays, gateways and shared accelerator hosts, and the edge tier holds the boards that run the Wasm functions next to their sensors. Solid black arrows: control plane, a single channel from the controller to every agent, and the local call path of a function. The native kernel runs inside the agent, the workers (dashed boxes) are separate processes reached over loopback. Dashed red arrows: rebound calls served by an engine of a peer agent. The Pi and the VisionFive call each other directly, and both reach the Coral board only through a TCP relay on a fog node. The FPGA engine speaks the worker protocol but was characterised on its own. Table~\ref{tab:tiers} lists which machine plays which tier in each experiment.}\label{fig:arch}
+\caption{Architecture across the compute continuum. The cloud tier holds the control plane (declarative state, planning, monitoring and trust), the optional fog tier holds relays, gateways and shared accelerator hosts, and the edge tier holds the boards that run the Wasm functions next to their sensors. Solid black arrows: control plane, a single channel from the controller to every agent, and the local call path of a function. The native kernel runs inside the agent, the workers (dashed boxes) are separate processes reached over loopback. Dashed red arrows: rebound calls served by an engine of a peer agent. The Pi and the VisionFive call each other directly, and both reach the Coral board only through a TCP relay on a fog node. The FPGA engine hangs off the VisionFive and is reached through a worker like the other accelerators. Table~\ref{tab:tiers} lists which machine plays which tier in each experiment.}\label{fig:arch}
 \end{figure*}
 Three kinds of components cooperate (Fig.~\ref{fig:arch}). The \emph{controller} runs on any machine, here a server in the Kubernetes control plane. It owns an Ed25519 signing key, the device inventory, the latency profiles and the planner. The \emph{agent} is a single static binary that we build once per instruction set. It embeds Wasmtime~\cite{wasmtime}, hosts Wasm functions, serves remote inference calls to peers and applies signed commands. An \emph{engine} is a way to execute a quantised network, for example the agent's built-in INT8 kernel, a LiteRT worker or an Edge TPU worker. Workers are small local processes that the agent reaches over loopback. The accelerator is therefore a property of a \emph{node} and not of a function.
 
@@ -133,7 +130,7 @@ A deployment manifest names the Wasm module and model artifacts by SHA-256, the 
 \end{figure*}
 
 \subsection{Implementation}
-Both the agent and the controller are written in Rust. For the two accelerator workers we used small Python processes, which the agent reaches over loopback and which run under a supervisor with a watchdog, since the USB accelerator can wedge inside a call. We wrote the built-in INT8 kernel to reproduce the fixed-point requantisation of TFLite bit by bit, so that every other engine can be checked against it. The FPGA engine of Section~\ref{sec:eval-fpga} has a worker of the same kind and is reached over the same loopback protocol. The agents are cross-compiled, and a single binary therefore runs even on the old operating-system image of the Coral board. The source code, the guest functions and the measurement scripts are available in the repository listed in the availability statement.
+Both the agent and the controller are written in Rust. For the two accelerator workers we used small Python processes, which the agent reaches over loopback and which run under a supervisor with a watchdog, since the USB accelerator can wedge inside a call. We wrote the built-in INT8 kernel to reproduce the fixed-point requantisation of TFLite bit by bit, so that every other engine can be checked against it. The FPGA engine of Section~\ref{sec:eval-fpga} has a worker of the same kind, on the VisionFive, and is reached over the same loopback protocol. The agents are cross-compiled, and a single binary therefore runs even on the old operating-system image of the Coral board. The source code, the guest functions and the measurement scripts are available in the repository listed in the availability statement.
 
 \subsection{Threat model}
 We consider a network adversary on the WiFi segment (eavesdrop, inject, replay), a rogue machine presenting a certificate, an adversary who can replay or forge management messages, and an adversary who can modify artifacts at rest or replace the agent binary. We do \emph{not} defend against a compromised controller key, a compromised Wasm \emph{host} (the agent is in the trusted computing base), side channels between co-located functions, or denial of service by an authenticated peer. Section~\ref{sec:eval-sec} lists the concrete attacks we mount.

@@ -385,6 +385,18 @@ if c1 and c2:
         # second confirmation (rebooted testbed, fresh seed, 40 scenarios) and the pool of all three samples
         cmp([(c3, "c")], "crowdConfB"); cmp([(c1, "a"), (c2, "b"), (c3, "c")], "crowdPoolAll")
 
+# ------------------------------------------------------------------ FPGA engine through the agents (scripts/profile_fpga.py)
+fa = load("fpga_agent.jsonl")
+if fa:
+    last = {}
+    for r in fa: last[(r["node"], r["backend"], r["model"])] = r           # latest measurement of each case
+    W = {"mlp64": "SixtyFour", "mlp128": "OneTwentyEight", "mlp256": "TwoFiftySix", "mlp512": "FiveTwelve"}
+    for (node, be, m), r in last.items():
+        if node == "vf2" and be == "fpga" and m in W:
+            M(f"fpgaAgent{W[m]}", r["p50_us"] / 1e3, "{:.2f}"); M(f"fpgaAgentPnn{W[m]}", r["p99_us"] / 1e3, "{:.2f}")
+        if node == "rpi4" and be == "remote:vf2:fpga" and m == "mlp256":
+            M("fpgaPeerMed", r["p50_us"] / 1e3, "{:.1f}"); M("fpgaPeerPnn", r["p99_us"] / 1e3, "{:.1f}")
+
 # ------------------------------------------------------------------ planner quality / scale
 pq = load("planner.jsonl")
 if pq:

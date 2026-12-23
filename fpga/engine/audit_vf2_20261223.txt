@@ -1,0 +1,5 @@
+2026-12-23 20:12 /dev/ttyUSB1
+mlp64: load 0.07 s, exact 1000/1000, cycles 2260-2260 (45.2 us at 50 MHz), host round trip p50 969 us p99 989 us
+mlp128: load 0.18 s, exact 1000/1000, cycles 4204-4204 (84.1 us at 50 MHz), host round trip p50 968 us p99 1000 us
+mlp256: load 0.54 s, exact 1000/1000, cycles 8632-8632 (172.6 us at 50 MHz), host round trip p50 969 us p99 992 us
+mlp512: load 1.86 s, exact 1000/1000, cycles 24920-24920 (498.4 us at 50 MHz), host round trip p50 1968 us p99 1995 us

@@ -1,0 +1,11 @@
+\begin{tabular}{@{}lrrrr@{}}\toprule
+Policy & Met (\%) & 95\% CI & All met (\%) & Failed (\%)\\\midrule
+\textbf{\textsc{Retrospect} planner} & 62.9 & [52.9, 73.6] & 20 & 3.7\\
+planner, local engines only & 22.7 & [13.3, 33.2] & 0 & 3.0\\
+planner w/o queueing & 51.4 & [38.7, 65.4] & 15 & 4.1\\
+planner w/o network & 55.2 & [45.2, 65.2] & 5 & 3.0\\
+always local (best engine) & 23.9 & [14.3, 34.8] & 0 & 5.7\\
+offload if model fits TPU & 13.7 & [4.2, 24.5] & 0 & 60.7\\
+fastest engine (idle) & 38.2 & [24.0, 53.4] & 10 & 10.7\\
+random binding & 36.2 & [28.8, 44.1] & 0 & 19.9\\
+\bottomrule\end{tabular}

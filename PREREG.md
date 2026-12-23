@@ -102,3 +102,12 @@ Consequences:
   0.05/0.38/1.30 ms for the VisionFive's own kernel at idle; from the Pi over WiFi p50 2.9 ms, p99 6.1 ms
   (mlp256). The FPGA therefore helps only as extra capacity under contention or for its predictability, which is
   what H2 and H3 test.
+
+**D2 (2026-12-23, before any run): operational details fixed before the runs.**
+- All new data go to `data/v3/` (published files in `data/` are left untouched); the planner of E2-E5 uses the E1
+  profiles and probes (`data/v3/profile.jsonl`, `profile_open.jsonl`, `rtt.jsonl`).
+- Scripts: `scripts/run_e1.sh` (E1), `run_accel.sh` (E5), `run_crowd4.sh` (E2), `run_netem.sh` (E4), `run_reps2.sh
+  <slot>` (E3), each with WiFi telemetry in `data/wifi_v3_*.jsonl`.
+- E4 re-runs the agent-emulated configuration right before the real one (`crossover_emulated` / `crossover_real`,
+  `failover_emulated` / `failover_real`), so that H4 compares the two under the same conditions rather than against
+  the October runs. The October runs are reported alongside as a third reference.

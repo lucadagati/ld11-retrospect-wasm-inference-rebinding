@@ -652,9 +652,10 @@ pub fn profile_open(ctl: &Ctl, arg: &dyn Fn(&str, &str) -> String) -> Result<()>
     let widths: Vec<String> = arg("--widths", "64,128,256,512,1024,2048,4096").split(',').map(|w| if w.chars().next().map(|c| c.is_ascii_digit()).unwrap_or(false) { format!("mlp{w}") } else { w.to_string() }).collect();
     let dur: f64 = arg("--dur", "8").parse()?;
     let wasm = std::fs::read(arg("--wasm", "guests/wasm/g-nn.wasm"))?;
-    let (_t, be) = tables(ctl, "data/profile.jsonl");
+    let pf = arg("--profile", "data/profile.jsonl");
+    let (_t, be) = tables(ctl, &pf);
     let mut out = std::fs::OpenOptions::new().create(true).append(true).open(arg("--out", "data/profile_open.jsonl"))?;
-    let prof = Tables::load("data/profile.jsonl", &[]);
+    let prof = Tables::load(&pf, &[]);
     for (node, engines) in be.iter() {
         for m in &widths {
             let name = format!("po-{m}");
