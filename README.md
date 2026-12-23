@@ -36,9 +36,25 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the architecture, the enrol
 ```
 cargo build --release
 cargo test --release -p r2-core -p r2-ctl
-cargo zigbuild --release -p r2-agent --target aarch64-unknown-linux-gnu.2.28
-cargo zigbuild --release -p r2-agent --target riscv64gc-unknown-linux-gnu.2.27
+cargo zigbuild --release -p r2-agent --target aarch64-unknown-linux-gnu.2.28   # Pi 4, Coral (glibc 2.28), fog container
+CARGO_TARGET_RISCV64GC_UNKNOWN_LINUX_GNU_LINKER=riscv64-linux-gnu-gcc CC_riscv64gc_unknown_linux_gnu=riscv64-linux-gnu-gcc \
+  cargo build --release -p r2-agent --target riscv64gc-unknown-linux-gnu        # VisionFive 2 (Ubuntu gcc-riscv64-linux-gnu)
 ```
+
+zig 0.12/0.13 fail on the riscv64 glibc startup code, hence the GNU cross toolchain for the VisionFive 2.
+
+### Testbed scripts
+
+Run on the fog host (the machine that holds the Coral relay and the FPGA, and reaches the boards over SSH):
+
+- `scripts/redeploy.sh rpi4 vf2 coral fog` pushes and restarts agents and workers; `fog` starts the FPGA worker and a
+  fog agent in Docker that serves only the `fpga` backend (`r2-agent serve --no-native`).
+- `scripts/netem.sh <host> apply|clear|show` applies a real `tc netem` impairment to the traffic towards given peers;
+  `scripts/impair_real.sh` maps the controller's impairment onto it when `R2_NETEM` is set (see `ctl.rs`).
+- `scripts/partition.sh <peer> down|up` cuts a peer for the failover experiment when `R2_PARTITION` is set.
+- `scripts/wifi_probe.sh <tag> <interval> <hosts...>` records signal, bitrate and counters to `data/wifi_<tag>.jsonl`.
+
+`PREREG.md` fixes hypotheses, families, seeds and tests of the follow-up campaigns before they are run.
 
 The generated models are in `models/out`. To regenerate them you need TensorFlow and the Edge TPU compiler:
 

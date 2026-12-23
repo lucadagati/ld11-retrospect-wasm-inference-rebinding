@@ -109,6 +109,37 @@ pub fn gen_crowd(rng: &mut Rng, t: &Tables, be: &HashMap<String, Vec<String>>) -
     apps
 }
 
+/// Accelerator-mix family (pre-registered in PREREG.md): five functions homed on the Pi or the VisionFive,
+/// with small MLPs that fit every accelerator (TPU behind the relay, FPGA on the fog host), rates around the
+/// local capacity of the home and objectives tight enough that an accelerator is needed. Two or three distinct
+/// models per scenario, so the single-model FPGA must be given to one of them (residency constraint).
+pub fn gen_accel(rng: &mut Rng, t: &Tables, be: &HashMap<String, Vec<String>>) -> Vec<AppReq> {
+    let homes: Vec<String> = ["rpi4", "vf2"].iter().map(|s| s.to_string()).filter(|h| be.contains_key(h)).collect();
+    let pool: Vec<String> = ["mlp128", "mlp256", "mlp512"].map(String::from).to_vec();
+    let mut apps = vec![];
+    let mut guard = 0;
+    while apps.len() < 5 && guard < 1000 {
+        guard += 1;
+        let home = rng.pick(&homes);
+        let model = rng.pick(&pool);
+        let local_best = be[&home].iter().filter_map(|b| t.prof.get(&(home.clone(), b.clone(), model.clone())).map(|e| e.svc_us)).fold(f64::INFINITY, f64::min);
+        let best_idle = t.candidates(&home, be).iter().filter_map(|c| {
+            let r = Tables::resource(&home, c);
+            let e = t.prof.get(&(r.0, r.1, model.clone()))?;
+            let net = match c { r2_core::proto::Binding::Remote { peer, .. } => t.rtt.get(&(home.clone(), peer.clone()))?.1, _ => 0.0 };
+            Some(e.p99_us + net)
+        }).fold(f64::INFINITY, f64::min);
+        if !local_best.is_finite() || !best_idle.is_finite() { continue; }
+        let f = rng.pick(&[0.6, 0.9, 1.2]);
+        let rate = ((f * 1e6 / local_best).round()).clamp(1.0, 400.0);
+        let slos: Vec<f64> = [2.0, 5.0, 10.0, 20.0, 50.0].into_iter().filter(|s| *s * 1e3 >= 1.3 * best_idle).collect();
+        if slos.is_empty() { continue; }
+        let k = slos.len().min(2);
+        apps.push(AppReq { id: format!("a{}", apps.len()), home, model, rate_hz: rate, slo_ms: slos[(rng.next() as usize) % k] });
+    }
+    apps
+}
+
 pub fn gen_scenario_f(rng: &mut Rng, t: &Tables, be: &HashMap<String, Vec<String>>, stress: bool, cnn: bool) -> Vec<AppReq> {
     let n = 3 + (rng.next() % 4) as usize;
     // functions live at the edge: fog hosts that serve only workers (agent --no-native, no r2q) are never homes.
@@ -231,7 +262,7 @@ pub fn exp_place(ctl: &Ctl, args: &[String], arg: &dyn Fn(&str, &str) -> String)
     let mut tfb = t.clone();
     let mut rng = Rng(seed);
     for sc in 0..nsc {
-        let apps = if family == "crowd" { gen_crowd(&mut rng, &tg, &be) } else { gen_scenario_f(&mut rng, &tg, &be, family.contains("stress"), family.starts_with("cnn")) };
+        let apps = if family == "crowd" { gen_crowd(&mut rng, &tg, &be) } else if family == "accel" { gen_accel(&mut rng, &tg, &be) } else { gen_scenario_f(&mut rng, &tg, &be, family.contains("stress"), family.starts_with("cnn")) };
         if sc < start { continue; }
         refresh_rtt(ctl, &mut t, 100);
         tfb.rtt = t.rtt.clone();
@@ -311,7 +342,13 @@ fn sh(cmd: &str) {
 }
 
 /// Real outage of a peer: the coral path is cut by stopping the relay on the fog node, other peers by stopping their agent process.
+/// With `R2_PARTITION` set, the outage is delegated to that command (`$R2_PARTITION <peer> down|up`,
+/// e.g. `ssh fog r2/scripts/partition.sh`), so the controller does not need SSH access to the boards.
 fn partition(peer: &str, down: bool) {
+    if let Ok(cmd) = std::env::var("R2_PARTITION") {
+        sh(&format!("{cmd} {peer} {}", if down { "down" } else { "up" }));
+        return;
+    }
     match (peer, down) {
         ("coral", true) => sh("ssh coralmac 'pkill -f \"relay.py 7700\"'"),
         ("coral", false) => sh("ssh coralmac '(nohup python3 /tmp/cw/relay.py 7700 192.168.100.2 7000 > /tmp/relay.log 2>&1 &)'"),

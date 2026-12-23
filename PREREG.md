@@ -1,0 +1,90 @@
+# Pre-registration of the 2026-12/2027-01 hardware campaigns
+
+Written and committed on 2026-12-23, **before** any of the runs below. Hypotheses, families, scenario counts,
+seeds, tests and thresholds are fixed here; any later change goes into "Deviations" with its date and reason,
+and the paper reports it.
+
+## Testbed for these campaigns
+
+| Tier | Node | Role |
+|---|---|---|
+| Cloud | compute server (controller `r2-ctl`, kind cluster for the operator) | planning, signing, measurement driver |
+| Fog | Mac mini: TCP relay to the Coral board (:7700), USB104 A7 FPGA behind `fpga_worker.py` (:7103, FTDI latency timer 1 ms), fog agent in Docker with `--no-native --worker fpga=...` (:7010) | accelerator host, never a home |
+| Edge | Raspberry Pi 4 (aarch64, LiteRT + built-in kernel), VisionFive 2 (riscv64, built-in kernel), Coral Dev Board Mini (Edge TPU + built-in kernel) | homes of the functions, engines |
+
+All boards on the same WiFi segment. The VisionFive's cable (`end1`) is down during every run. WiFi telemetry
+(`scripts/wifi_probe.sh <tag> 2 raspi visionfive2`) runs for the whole duration of every campaign. Before each
+campaign: `profile-all` with the fog node enrolled, then `profile-open` and `rtt` (E1); the planner uses only
+those profiles.
+
+## Outcome and tests (common to E2, E3, E5)
+
+- Unit of analysis: the scenario. Outcome: share of the scenario's functions whose measured p99 meets the
+  objective (`p99_met`, run of 12 s after 3 s warm-up, concurrency 4, as in the published campaigns).
+- Paired comparison planner (`ours`) minus baseline, per scenario. Test: Wilcoxon signed-rank (zero differences
+  dropped, scipy default), Holm correction across the baselines listed for each hypothesis.
+
+## Hypotheses
+
+**H1 (E2, confirmatory, crowd family).** On the four-tier testbed, the planner meets the objective for more
+functions than the load-aware heuristic (`least-loaded`) in the crowd family.
+- 80 scenarios, seed 41, policies `ours,least-loaded,local`, output `data/place_crowd4.jsonl`.
+- Sample size from the three earlier samples (86 scenarios): mean paired difference +6.4 pp, SD 20.3 pp;
+  bootstrap power of a one-sided Wilcoxon at alpha 0.025 is 0.86 with 80 scenarios.
+- Primary test: one-sided (greater) Wilcoxon, ours vs least-loaded, alpha 0.025. Secondary: ours vs local
+  (Holm over the two). The result is reported in either direction; a null result replaces the claim in the paper.
+- Crowd models (mlp1024+, cnn) do not fit the FPGA, so the fog node is not a candidate in this family: H1 tests
+  the same claim as before on a rebooted testbed with new seeds.
+
+**H2 (E5, accelerator mix).** In the new `accel` family (`gen_accel` in `crates/r2-ctl/src/exp.rs`: five
+functions on the Pi or the VisionFive, models mlp128/256/512, rates 0.6/0.9/1.2 x local capacity, objectives
+2-50 ms), the planner, which models the one-model-at-a-time residency of the FPGA, meets the objective for more
+functions than `least-loaded` and than `greedy` (fastest idle engine).
+- 60 scenarios, seed 51, policies `ours,least-loaded,greedy,local`, output `data/place_accel.jsonl`.
+- Test: two-sided Wilcoxon, Holm over {least-loaded, greedy}, alpha 0.05. No prior effect size exists for this
+  family, so the power is unknown; the sample size is fixed by the time budget, not by peeking.
+
+**H3 (E5, predictability).** The prediction error of the p99 is smaller for functions bound to the FPGA than
+for functions bound to the remote TPU.
+- Data: all functions of H2 under `ours` and `least-loaded` with resource `fog:fpga` or `coral:tpu`.
+- Metric: |pred_p99 - p99| / p99 per function. Test: one-sided Mann-Whitney U, alpha 0.05.
+
+**H4 (E4, real versus emulated impairment, estimation).** We re-run the crossover (VisionFive to Pi LiteRT and
+to the Coral TPU, mlp2048) and the failover experiment (`--kind impair`, the three policies) with the delay
+applied by `scripts/netem.sh` on the home board (destination-filtered, same delay/jitter/loss values as the
+published emulated runs) instead of the agent. We report, without a significance test:
+- the break-even delay under real and emulated impairment, with bootstrap 95 % intervals;
+- the p99 during the fault window under real and emulated impairment.
+Expectation: break-even within the intervals of each other. Loss is real here (TCP retransmissions), so we
+expect a heavier p99 tail than the emulated stall at equal loss rate.
+
+## E3: repetitions (precision, no hypothesis)
+
+The first 10 scenarios of `mixed`, `stress`, `cnn-mixed`, `cnn-stress` (seeds as in the published campaigns),
+three repetitions each, in three time slots (morning, afternoon, night) on different days, policies
+`ours,least-loaded,local,greedy`. Reported: mean and SD of the share per policy, and the fraction of per-function
+outcomes that agree across repetitions.
+
+## E6: native Edge TPU worker (engineering comparison)
+
+C worker on libedgetpu on the Coral, same protocol as `tools/worker.py`. Same models as the published TPU
+profiles, `profile` with n = 1000 for each worker, alternating the two workers in blocks of 1000 calls, three
+blocks each. Reported: median and p99 per worker and the difference of medians with a bootstrap interval.
+
+## E7: WiFi as a covariate (exploratory)
+
+Regression of per-function prediction error and `p99_met` on signal and retries of the home board, joined by
+timestamp from `data/wifi_*.jsonl`. Exploratory only, and labelled as such.
+
+## Exclusions and stopping
+
+- A scenario is excluded only if an agent or a worker becomes unreachable during it (logged by the controller).
+  The scenario is then re-run once with the same seed and index (`--start`); if it fails again it is dropped
+  and reported.
+- No interim analysis of H1 or H2: the analysis scripts are not run on partial files of these campaigns.
+- Board contention (Pi shared with LD1, FPGA shared with other sessions) only delays a campaign; it never
+  shortens one.
+
+## Deviations
+
+(none yet)

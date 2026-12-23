@@ -179,7 +179,17 @@ impl Ctl {
         Ok(())
     }
 
+    /// With `R2_NETEM` set, the impairment is applied in the kernel of the board with tc netem
+    /// (`$R2_NETEM <dev> <delay_ms> <jitter_ms> <loss_pct>`, all zero = clear, e.g. `ssh fog r2/scripts/impair_real.sh`)
+    /// and the agent-side emulation is kept off; `stall_ms` has no meaning there (TCP retransmits for real).
     pub fn set_impair(&self, dev: &str, delay_ms: f64, jitter_ms: f64, loss_pct: f64, stall_ms: f64) -> Result<()> {
+        if let Ok(cmd) = std::env::var("R2_NETEM") {
+            let st = std::process::Command::new("bash").arg("-c").arg(format!("{cmd} {dev} {delay_ms} {jitter_ms} {loss_pct}")).status()?;
+            anyhow::ensure!(st.success(), "R2_NETEM failed for {dev}");
+            let s = Signed::sign("impair", &self.ident, &Impair { seq: now_ms(), ..Default::default() })?;
+            self.rpc(dev, &Req::SetImpair(s))?;
+            return Ok(());
+        }
         let s = Signed::sign("impair", &self.ident, &Impair { seq: now_ms(), delay_ms, jitter_ms, loss_pct, stall_ms })?;
         self.rpc(dev, &Req::SetImpair(s))?;
         Ok(())
