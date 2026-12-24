@@ -18,6 +18,7 @@ P = os.environ.get("PAPER_DIR") or next((d for d in (os.path.join(R, "paper"), o
 GEN = os.path.join(P, "generated"); os.makedirs(GEN, exist_ok=True)
 macros = {}
 def M(name, val, fmt="{:.1f}"): macros["v" + name] = fmt.format(val) if not isinstance(val, str) else val
+def PV(name, p): M(name, "{<}0.001" if p < 0.001 else "{{=}}{:.3f}".format(p))   # p-values with their relation, use as $p\vX$; never 0.000
 def done(tag): return os.path.exists(os.path.join(RUN, tag + ".done"))
 def load(f):
     p = os.path.join(D, f)
@@ -48,8 +49,8 @@ if done("crowd4"):
     for b, alt in (("least-loaded", "greater"), ("local", "greater")):
         d, p, n = paired(fr, "ours", b, alt); pv[b] = p
         M(f"CrowdD{TG[b]}", 100 * d.mean(), "{:+.1f}"); M(f"CrowdWin{TG[b]}", int((d > 0).sum()), "{:d}"); M(f"CrowdLoss{TG[b]}", int((d < 0).sum()), "{:d}")
-        M(f"CrowdP{TG[b]}", p, "{:.3f}"); M("CrowdScen", n, "{:d}")
-    for b, h in holm(pv).items(): M(f"CrowdH{TG[b]}", h, "{:.3f}")
+        PV(f"CrowdP{TG[b]}", p); M("CrowdScen", n, "{:d}")
+    for b, h in holm(pv).items(): PV(f"CrowdH{TG[b]}", h)
     for p in ("ours", "least-loaded", "local"): M(f"Crowd{TG[p]}Pct", 100 * np.mean(list(fr[p].values())), "{:.1f}")
     M("HOneHolds", "yes" if holm(pv)["least-loaded"] < 0.025 else "no")
 
@@ -59,8 +60,8 @@ if done("accel"):
     for b in ("least-loaded", "greedy"):
         d, p, n = paired(fr, "ours", b, "two-sided"); pv[b] = p
         M(f"AccD{TG[b]}", 100 * d.mean(), "{:+.1f}"); M(f"AccWin{TG[b]}", int((d > 0).sum()), "{:d}"); M(f"AccLoss{TG[b]}", int((d < 0).sum()), "{:d}")
-        M(f"AccP{TG[b]}", p, "{:.3f}"); M("AccScen", n, "{:d}")
-    for b, h in holm(pv).items(): M(f"AccH{TG[b]}", h, "{:.3f}")
+        PV(f"AccP{TG[b]}", p); M("AccScen", n, "{:d}")
+    for b, h in holm(pv).items(): PV(f"AccH{TG[b]}", h)
     for p in ("ours", "least-loaded", "greedy", "local"): M(f"Acc{TG[p]}Pct", 100 * np.mean(list(fr[p].values())), "{:.1f}")
     # how often each policy used the FPGA, and how many of those scenarios mixed models on it (residency)
     for p in ("ours", "least-loaded", "greedy"):
@@ -76,7 +77,7 @@ if done("accel"):
         M(f"Err{tag}N", len(err[res]), "{:d}")
         if err[res]: M(f"Err{tag}Med", 100 * float(np.median(err[res])), "{:.0f}")
     if err["vf2:fpga"] and err["coral:tpu"]:
-        M("ErrP", float(stats.mannwhitneyu(err["vf2:fpga"], err["coral:tpu"], alternative="less").pvalue), "{:.3f}")
+        PV("ErrP", float(stats.mannwhitneyu(err["vf2:fpga"], err["coral:tpu"], alternative="less").pvalue))
 
 # ---------------------------------------------------------------- H4 real vs emulated impairment
 if done("netem"):
@@ -97,6 +98,7 @@ if done("netem"):
     keys = sorted({k[1:] for k in be})
     agree = sum(1 for k in keys if be.get(("emulated",) + k) == be.get(("real",) + k))
     M("CrossCfg", len(keys), "{:d}"); M("CrossBeAgree", agree, "{:d}")
+    M("CrossPoints", len(cx["emulated"]), "{:d}"); M("CrossMissing", len(cx["emulated"]) - len(cx["real"]), "{:d}")   # points without a result (call errors)
     if diffs:
         M("CrossDiffMed", float(np.median(diffs)), "{:+.1f}"); M("CrossDiffLo", float(np.min(diffs)), "{:+.1f}"); M("CrossDiffHi", float(np.max(diffs)), "{:+.1f}")
     for mode in ("emulated", "real"):
