@@ -305,3 +305,11 @@ miss in a phase to the next switch) were added to the reporting after the run; t
     least-loaded); one-sided Mann-Whitney, alpha 0.05; not testable if either group has fewer than 10 functions.
   - Also reported: functions bound to the FPGA per policy, and share meeting the objective per policy.
   - Analysis fixed in `scripts/analyze_v3.py` (section E9, macros `\vNine...`) before the run.
+- *Outcome of the E9 design check (2026-12-24 18:27, seed 99, plans only, `data/v4/e9_design.jsonl`):* `ours` bound a
+  function to `vf2:fpga` in **2 of 30** scenarios (criterion: 10). **E9 is not run**, seed 53 is not used, H2c/H3c are
+  withdrawn, and nothing was tuned. With the new link the FPGA is faster than the VisionFive's CPU for one request at a
+  time (through the agent, mlp512 p50 0.99 ms against 1.34 ms, `data/v4/fpga_agent.jsonl`), but its open-loop p99 is
+  higher (2.13 ms against 1.64 ms, `data/v4/profile_open.jsonl`), because it serves one request at a time while the CPU
+  has four cores; and the planner moves the CNNs to the Pi, which leaves enough CPU on the VisionFive for the MLPs
+  (`ours`: 72 MLP functions on the CPU, 2 on the FPGA; `local` 19 and `least-loaded` 11 on the FPGA). The paper reports
+  the faster link, this design check and its reason next to E5.

@@ -1,0 +1,2 @@
+design check: ours uses vf2:fpga in 2 of 30 scenarios (criterion >= 10)
+criterion failed: E9 not run

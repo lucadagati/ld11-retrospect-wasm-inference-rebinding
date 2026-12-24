@@ -106,6 +106,24 @@ if done("e9"):
     else:
         M("NineErrP", "\\text{ not testable}")
 
+# ---------------------------------------------------------------- faster FPGA link and the E9 design check (D11)
+# The design check output is written once and complete (plans only); E9 itself did not run (criterion failed).
+if os.path.exists(os.path.join(D4, "e9_design.jsonl")):
+    W = {"mlp64": "SixtyFour", "mlp128": "OneTwentyEight", "mlp256": "TwoFiftySix", "mlp512": "FiveTwelve"}
+    for r in (json.loads(l) for l in open(os.path.join(D4, "fpga_agent.jsonl"))):
+        if r["node"] == "vf2" and r["model"] in W:
+            tag = {"fpga": "Fpga", "r2q": "Cpu"}[r["backend"]]
+            M(f"Fast{tag}{W[r['model']]}", r["p50_us"] / 1e3, "{:.2f}"); M(f"Fast{tag}Pnn{W[r['model']]}", r["p99_us"] / 1e3, "{:.2f}")
+    for r in (json.loads(l) for l in open(os.path.join(D4, "profile_open.jsonl"))):
+        if r.get("node") == "vf2" and r.get("model") == "mlp512" and r.get("backend") in ("fpga", "r2q"):
+            M(f"FastOpen{'Fpga' if r['backend'] == 'fpga' else 'Cpu'}Pnn", r["p99_us"] / 1e3, "{:.2f}")
+    dz = [json.loads(l) for l in open(os.path.join(D4, "e9_design.jsonl")) if l.startswith("{")]
+    M("FastDesignN", len({r["scenario"] for r in dz}), "{:d}")
+    M("FastDesignK", len({r["scenario"] for r in dz if r["policy"] == "ours" and r["resource"] == "vf2:fpga"}), "{:d}")
+    for p in ("ours", "least-loaded", "local"):
+        M(f"FastDesignFns{TG[p]}", sum(1 for r in dz if r["policy"] == p and r["resource"] == "vf2:fpga"), "{:d}")
+    M("FastDesignMlp", sum(1 for r in dz if r["policy"] == "ours" and r["model"].startswith("mlp")), "{:d}")
+
 # ---------------------------------------------------------------- H4 real vs emulated impairment
 if done("netem"):
     prof = {(r["node"], r["backend"], r["model"]): r for r in load("profile.jsonl") if not r["backend"].startswith("remote")}
