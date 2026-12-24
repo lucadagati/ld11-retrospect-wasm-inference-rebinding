@@ -29,3 +29,4 @@ python3 -c "
 import json
 for d in json.load(open('.run/ctl/inventory.json')):
     if d['name'] in ('rpi4','vf2'): print(d['name'], 'pin', bytes(d['enrolled']['cert_sha']).hex())"
+touch .run/e8.prepared

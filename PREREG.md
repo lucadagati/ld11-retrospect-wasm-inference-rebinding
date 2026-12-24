@@ -228,3 +228,8 @@ SRAM, 4 MB flash), USB to the Mac mini, WiFi 2.4 GHz on the same access point as
   wrote malformed rows for that window: 2 in `data/wifi_v3_crowd4.jsonl`, 10 in `data/wifi_v3_accel.jsonl` (that E5 run
   is replaced anyway, D5). The E7 reader skips rows that are not valid JSON, and `wifi_probe.sh` now writes nulls when
   the adapter is missing. No E2 scenario is excluded: the outcome rule above already counts errors and drops as misses.
+
+- **D8 (2026-12-24, before E3).** E3 runs after the E8 preparation, so its three slots use the agents and the controller
+  of the E8 build. The inference and placement paths are unchanged: the agents only add the device `Call` request,
+  and placement rows also carry `t_end_ms` for the E7 join. Slots: night 2026-12-24 (after the E5 re-run), morning
+  2026-12-25 10:00, afternoon 2026-12-26 15:00, never overlapping E8 (`run_at.sh`, `.run/e8.running`).
