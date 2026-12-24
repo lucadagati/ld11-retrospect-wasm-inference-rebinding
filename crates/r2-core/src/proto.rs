@@ -96,6 +96,9 @@ pub struct Peer {
     pub id: String,
     pub addr: String,
     pub cert_sha: [u8; 32],
+    /// device-tier client (E8): may only send `Req::Call`; never a remote engine
+    #[serde(default)]
+    pub device: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -206,6 +209,8 @@ pub enum Req {
     Remove { app: String },
     /// agent -> agent: remote inference
     NnInfer { app: String, model: String, backend: String, input: Vec<u8> },
+    /// device-tier invocation (E8): run the deployed function `app` once on request index `req`, with its current binding
+    Call { app: String, req: u32 },
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -222,4 +227,6 @@ pub enum Resp {
     Attest { att: Attestation, sig: Vec<u8> },
     Info { id: String, caps: Caps, apps: Vec<(String, u64)> },
     NnOut { output: Vec<u8>, service_us: u64 },
+    /// result of `Req::Call`: guest checksum, time in the agent (instance call) and in the inference engine
+    CallOut { checksum: u32, service_us: u64, nn_us: u64 },
 }

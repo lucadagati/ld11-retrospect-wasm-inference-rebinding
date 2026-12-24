@@ -44,6 +44,11 @@ fn main() -> Result<()> {
             }
             ctl.push_peers()?;
         }
+        "peers" => {
+            // re-sign and push the peer list (agents + device-tier clients) to every enrolled agent
+            ctl.push_peers()?;
+            println!("peer list pushed ({} devices)", ctl.devices().len());
+        }
         "info" => {
             for n in &a[2..] {
                 println!("{n}: {:?}", ctl.rpc(n, &Req::Info)?);
@@ -160,6 +165,45 @@ fn main() -> Result<()> {
         "exp-crossover" => {
             let a2 = a.clone();
             r2_ctl::exp::exp_crossover(&ctl, &move |k, d| arg(&a2, k, d))?;
+        }
+        "device-new" => {
+            // device-new <name>: Ed25519 identity of a device-tier client (E8) in <state>/devices/<name>/{key.pk8,cert.der};
+            // run `peers` afterwards so that the agents pin it (devices may only send Call)
+            let name = a.get(2).ok_or_else(|| anyhow::anyhow!("device-new <name>"))?;
+            let id = r2_core::ident::Identity::load_or_create(&ctl.dir.join("devices").join(name), name)?;
+            println!("{name} cert_sha={}", hex::encode(r2_core::ident::sha256(&id.cert_der)));
+        }
+        "device-call" => {
+            // device-call <node> --device <name> --app <app> [--n 200] [--rate 10] [--out f.jsonl]: the controller host acts
+            // as the device (same identity and requests as the ESP32 firmware); also checks that the device cannot deploy
+            let node = a.get(2).ok_or_else(|| anyhow::anyhow!("device-call <node>"))?.clone();
+            let dname = arg(&a, "--device", "esp32");
+            let id = r2_core::ident::Identity::load_or_create(&ctl.dir.join("devices").join(&dname), &dname)?;
+            let app = arg(&a, "--app", "e8-mlp64");
+            let n: u32 = arg(&a, "--n", "200").parse()?;
+            let rate: f64 = arg(&a, "--rate", "10").parse()?;
+            let t0 = std::time::Instant::now();
+            let mut c = ctl.connect_as(&node, &id)?;
+            let handshake_us = t0.elapsed().as_micros();
+            r2_core::wire::write_frame(&mut c, &Req::Info)?;
+            let denied: Resp = r2_core::wire::read_frame(&mut c)?;
+            eprintln!("device {dname} -> {node}: handshake {handshake_us} us; Info as device -> {denied:?}");
+            let mut out: Box<dyn std::io::Write> = match a.iter().position(|x| x == "--out") {
+                Some(i) => Box::new(std::fs::OpenOptions::new().create(true).append(true).open(&a[i + 1])?),
+                None => Box::new(std::io::stdout()),
+            };
+            for i in 0..n {
+                let ts = std::time::Instant::now();
+                r2_core::wire::write_frame(&mut c, &Req::Call { app: app.clone(), req: i })?;
+                let r: Resp = r2_core::wire::read_frame(&mut c)?;
+                let e2e = ts.elapsed().as_micros() as u64;
+                match r {
+                    Resp::CallOut { checksum, service_us, nn_us } => writeln!(out, "{}", serde_json::json!({"client": "host", "device": dname, "node": node, "app": app, "i": i, "e2e_us": e2e, "service_us": service_us, "nn_us": nn_us, "checksum": checksum}))?,
+                    other => bail!("call {i}: {other:?}"),
+                }
+                let gap = std::time::Duration::from_secs_f64(1.0 / rate);
+                if let Some(s) = gap.checked_sub(ts.elapsed()) { std::thread::sleep(s); }
+            }
         }
         "profile-open" => {
             let a2 = a.clone();

@@ -50,6 +50,8 @@ pub struct Agent {
     pub peers: RwLock<Vec<Peer>>,
     pub peer_seq: Mutex<u64>,
     pub allowed: PinSet,
+    /// certificate pins of device-tier clients (E8), from the signed peer list: they may only send `Req::Call`
+    pub devices: RwLock<std::collections::HashSet<[u8; 32]>>,
     pub self_sha: String,
     pub deploy_lock: Mutex<()>,
     pub impair: Arc<RwLock<Impair>>,
@@ -102,6 +104,7 @@ impl Agent {
             peers: RwLock::new(vec![]),
             peer_seq: Mutex::new(0),
             allowed: pinset(&[ctl_sha]),
+            devices: RwLock::new(Default::default()),
             self_sha,
             deploy_lock: Mutex::new(()),
             impair: Arc::new(RwLock::new(Impair::default())),
@@ -339,6 +342,7 @@ impl Agent {
         for p in &pl.peers {
             w.insert(p.cert_sha);
         }
+        *self.devices.write().unwrap() = pl.peers.iter().filter(|p| p.device).map(|p| p.cert_sha).collect();
         *self.peers.write().unwrap() = pl.peers;
         Ok(())
     }
@@ -351,8 +355,26 @@ impl Agent {
         }
     }
 
+    /// E8: one invocation of a deployed function for a device-tier client (or the controller), with a per-connection
+    /// cache of guest instances (re-created when the function is redeployed).
+    fn call(&self, cache: &mut HashMap<String, (u64, crate::wasmhost::Session)>, app: &str, req: u32) -> Resp {
+        let r = (|| -> Result<Resp> {
+            let rt = self.apps.read().unwrap().get(app).cloned().ok_or_else(|| anyhow!("no such app"))?;
+            let wasm = rt.wasm.clone().ok_or_else(|| anyhow!("app has no function"))?;
+            let seq = rt.manifest.seq;
+            if cache.get(app).map(|(s, _)| *s != seq).unwrap_or(true) {
+                cache.insert(app.to_string(), (seq, wasm.session(&self.rt).map_err(|e| anyhow!("{e}"))?));
+            }
+            let sess = &mut cache.get_mut(app).unwrap().1;
+            let t = Instant::now();
+            let (c, tm, _) = sess.handle(req).map_err(|e| anyhow!("{e}"))?;
+            Ok(Resp::CallOut { checksum: c, service_us: t.elapsed().as_micros() as u64, nn_us: tm.nn_ns / 1000 })
+        })();
+        r.unwrap_or_else(|e| Resp::Err(format!("{e:#}")))
+    }
+
     fn handle_inner(&self, req: Req, peer_is_ctl: bool) -> Result<Resp> {
-        // NnInfer is the only request peers (non-controller) may send
+        // NnInfer is the only request peers (non-controller) may send; devices may send only Call (handled in serve)
         if !peer_is_ctl && !matches!(req, Req::NnInfer { .. } | Req::HaveBlob { .. }) {
             bail!("not authorised");
         }
@@ -526,6 +548,7 @@ impl Agent {
                 let _ = std::fs::remove_dir_all(self.app_dir(&app));
                 Resp::Ok
             }
+            Req::Call { .. } => bail!("Call is served per connection"),
             Req::NnInfer { app, model, backend, input } => {
                 {
                     let g = self.apps.read().unwrap();
@@ -555,13 +578,20 @@ impl Agent {
                     Err(_) => return,
                 };
                 let mut st = StreamOwned::new(conn, tcp);
+                let mut sessions = HashMap::new();
                 loop {
                     let req: Req = match read_frame(&mut st) {
                         Ok(r) => r,
                         Err(_) => return,
                     };
-                    let is_ctl = st.conn.peer_certificates().and_then(|c| c.first().map(|c| sha256(c.as_ref()) == ctl_sha)).unwrap_or(false);
-                    let resp = a.handle(req, is_ctl);
+                    let peer = st.conn.peer_certificates().and_then(|c| c.first().map(|c| sha256(c.as_ref())));
+                    let is_ctl = peer.map(|p| p == ctl_sha).unwrap_or(false);
+                    let is_dev = !is_ctl && peer.map(|p| a.devices.read().unwrap().contains(&p)).unwrap_or(false);
+                    let resp = match &req {
+                        Req::Call { app, req } if is_ctl || is_dev => a.call(&mut sessions, app, *req),
+                        _ if is_dev => Resp::Err("not authorised".into()),
+                        _ => a.handle(req, is_ctl),
+                    };
                     if write_frame(&mut st, &resp).is_err() {
                         return;
                     }

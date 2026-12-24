@@ -193,3 +193,32 @@ Consequences:
   therefore not run** and seed 52 is not used. H2b/H3b are withdrawn; the paper reports E5 (null for H2 against
   least-loaded, H3 not testable), the FPGA characterisation of E1, and this design check as the reason why the FPGA
   is not chosen. `gen_accel2` stays in the code with the last multipliers, for reproducibility of the check.
+
+**D6 (2026-12-24, before any E8 network run): E8, device tier with an ESP32 (characterisation, no hypothesis).**
+Added on Luca's request (plan of 2026-12-24). Hardware: ESP32-D0WD-V3 rev 3.1 (2 x Xtensa LX6, 240 MHz, 520 KB
+SRAM, 4 MB flash), USB to the Mac mini, WiFi 2.4 GHz on the same access point as the boards.
+- *Protocol.* New request `Call { app, req }` → `CallOut { checksum, service_us, nn_us }`: one invocation of the
+  deployed function with its current binding. Device identities (Ed25519, `r2-ctl device-new`) travel in the signed
+  peer list with `device: true`; an agent accepts only `Call` from them, and only the controller and devices may
+  send `Call`. Firmware `device/esp32-client` (ESP-IDF 5.4.1, wolfSSL TLS 1.3 with Ed25519, agent certificate
+  pinned by SHA-256 before any request, CBOR checked byte for byte against ciborium).
+- *Already measured before this entry (engineering checks):*
+  - wire format identical to ciborium;
+  - functional test on a host agent (handshake 0.9 ms; a device that sends `Info` is refused; an unregistered
+    device fails the handshake);
+  - `esp32_audit.jsonl`: the C port of `r2q` is bit-exact on the ESP32 on the 4000 vectors of the FPGA audit (0
+    mismatches on mlp64-512, weights in flash and, up to mlp256, in RAM).
+- *E8a, call path.* Device → function, 1000 calls at 10 Hz per configuration, new TLS session per configuration:
+  `rpi4` local r2q (mlp64, mlp512), `vf2` local fpga (mlp512), `rpi4` remote:vf2:fpga (mlp512) and
+  remote:coral:tpu (mlp512); mlp64 on `rpi4` repeated with WiFi power save on (`ps=1`). Output
+  `data/v3/e8_device.jsonl` (end-to-end time on the device, time in the agent, checksum, RSSI). Reported: median
+  and p99 of the end-to-end time, and the difference from the agent's own call time in E1 (cost of the last WiFi hop).
+- *E8b, rebinding on the device.* Model mlp512: local kernel (weights in flash, about 49 ms) against the same model
+  on `rpi4` (local r2q); the device chooses per call, as in the controller (local if its sliding p99 over 50
+  samples meets the objective, otherwise the binding with the lower p99), and runs the other binding every 20 calls
+  on the same request (estimate refresh and output comparison). 1200 calls at 5 Hz in four equal phases:
+  objective 100 ms, 20 ms, 20 ms with a real delay of 60 ms added by `tc netem` on the Pi towards the ESP32, and
+  20 ms with the delay removed. Reported: share of calls within the objective per phase, number of calls between
+  a phase change and the first call on the new binding, and the share of compared calls whose local and remote
+  outputs agree (expected 100 %).
+- E8 uses the boards only after E2-E4 and the E5 re-run are finished, and never during another campaign.

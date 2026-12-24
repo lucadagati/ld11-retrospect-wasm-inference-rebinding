@@ -79,6 +79,14 @@ impl Ctl {
         Ok(s)
     }
 
+    /// Connect to an agent with another identity (E8: a device-tier client's), pinning the agent's certificate.
+    pub fn connect_as(&self, name: &str, ident: &Identity) -> Result<Conn> {
+        let d = self.dev(name)?;
+        let e = d.enrolled.as_ref().ok_or_else(|| anyhow!("{name} not enrolled"))?;
+        let cfg = client_config(ident, pinset(&[e.cert_sha]), None)?;
+        self.dial(&d.addr, cfg, Duration::from_secs(10))
+    }
+
     pub fn connect(&self, name: &str) -> Result<Conn> {
         let d = self.dev(name)?;
         let e = d.enrolled.as_ref().ok_or_else(|| anyhow!("{name} not enrolled"))?;
@@ -144,7 +152,8 @@ impl Ctl {
         let devs = self.devs.lock().unwrap().clone();
         let peers: Vec<Peer> = devs
             .iter()
-            .filter_map(|d| d.enrolled.as_ref().map(|e| Peer { id: d.name.clone(), addr: d.peer_addr.clone().unwrap_or(d.addr.clone()), cert_sha: e.cert_sha }))
+            .filter_map(|d| d.enrolled.as_ref().map(|e| Peer { id: d.name.clone(), addr: d.peer_addr.clone().unwrap_or(d.addr.clone()), cert_sha: e.cert_sha, device: false }))
+            .chain(self.devices().into_iter().map(|(id, cert_sha)| Peer { id, addr: String::new(), cert_sha, device: true }))
             .collect();
         let pl = PeerList { seq: now_ms(), peers };
         let s = Signed::sign("peers", &self.ident, &pl)?;
@@ -152,6 +161,20 @@ impl Ctl {
             self.rpc(&d.name, &Req::SetPeers(s.clone()))?;
         }
         Ok(())
+    }
+
+    /// Device-tier clients (E8): `<state>/devices/<name>/cert.der`, created by `r2-ctl device-new <name>`.
+    pub fn devices(&self) -> Vec<(String, [u8; 32])> {
+        let mut v = vec![];
+        if let Ok(rd) = std::fs::read_dir(self.dir.join("devices")) {
+            for e in rd.flatten() {
+                if let Ok(c) = std::fs::read(e.path().join("cert.der")) {
+                    v.push((e.file_name().to_string_lossy().to_string(), sha256(&c)));
+                }
+            }
+        }
+        v.sort();
+        v
     }
 
     pub fn put_blob(&self, dev: &str, data: &[u8]) -> Result<String> {
