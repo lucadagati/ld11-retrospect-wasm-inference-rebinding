@@ -267,3 +267,8 @@ SRAM, 4 MB flash), USB to the Mac mini, WiFi 2.4 GHz on the same access point as
 - E8b is repeated unchanged otherwise (same phases, rate, netem hook) with tag `e8b_rebind2`, after the two E3 slots
   (`E8_PART=b E8_AFTER=reps_afternoon.done`). The paper reports `e8b_rebind2` and states the outcome of the first
   version (macros `DevRebOld*`).
+
+**Outcome note (2026-12-24, 14:40, after E3 and E8b).** Actual E3 start/end: night 01:30-05:13, `morning` 11:58-13:18,
+`afternoon` 13:18-14:24 (all 24/12). E3 analysed as fixed (`analyze_v3.py`, table `generated/tab_reps_v3.tex`).
+E8b repeated as `e8b_rebind2` (1201 rows, 14:25-14:29); the reaction macros `DevRebPh*React` (calls from the first
+miss in a phase to the next switch) were added to the reporting after the run; they describe, not test.

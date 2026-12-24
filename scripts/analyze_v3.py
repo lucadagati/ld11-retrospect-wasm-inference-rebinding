@@ -110,6 +110,7 @@ if done("netem"):
 
 # ---------------------------------------------------------------- E3 repetitions
 slots = [s for s in ("morning", "afternoon", "night") if done("reps_" + s)]
+REPS = {}
 if len(slots) == 3:
     for fam, tag in (("mixed", "Mixed"), ("stress", "Stress"), ("cnn-mixed", "CnnMixed"), ("cnn-stress", "CnnStress")):
         per = {s: load(f"rep_{s}_{fam}.jsonl") for s in slots}
@@ -121,6 +122,20 @@ if len(slots) == 3:
             for r in per[s]: out[(r["policy"], r["scenario"], r["app"])].append(r["p99_met"])
         full = [v for v in out.values() if len(v) == 3]
         M(f"Rep{tag}Agree", 100 * sum(1 for v in full if len(set(v)) == 1) / max(1, len(full)), "{:.0f}")
+        REPS[tag] = (per, full)
+    gaps = [float(macros[f"vRep{t}OursMean"]) - float(macros[f"vRep{t}LLMean"]) for t in ("Mixed", "Stress", "CnnMixed", "CnnStress")]
+    M("RepGapMin", min(gaps), "{:.0f}"); M("RepGapMax", max(gaps), "{:.0f}")
+    ag = [int(macros[f"vRep{t}Agree"]) for t in ("Mixed", "Stress", "CnnMixed", "CnnStress")]
+    M("RepAgreeMin", min(ag), "{:d}"); M("RepAgreeMax", max(ag), "{:d}")
+    # table: mean +- SD over the three repetitions, and per-function agreement
+    fams = [("Mixed", "MLP-M"), ("Stress", "MLP-S"), ("CnnMixed", "CNN-M"), ("CnnStress", "CNN-S")]
+    rowsT = []
+    for p, name in (("ours", "Planner"), ("least-loaded", "Load-aware heuristic"), ("local", "Always local"), ("greedy", "Fastest idle engine")):
+        cells = [f"{macros[f'vRep{t}{TG[p]}Mean']} $\\pm$ {macros[f'vRep{t}{TG[p]}Sd']}" for t, _ in fams]
+        rowsT.append(name + " & " + " & ".join(cells) + "\\\\")
+    with open(os.path.join(GEN, "tab_reps_v3.tex"), "w") as f:
+        f.write("\\begin{tabular}{@{}lrrrr@{}}\\toprule\n & " + " & ".join(n for _, n in fams) + "\\\\\\midrule\n")
+        f.write("\n".join(rowsT) + "\n\\midrule Agreement (\\%) & " + " & ".join(macros[f"vRep{t}Agree"] for t, _ in fams) + "\\\\\n\\bottomrule\\end{tabular}\n")
 
 # ---------------------------------------------------------------- E8 device tier (PREREG D6, characterisation)
 def loadsafe(f):
@@ -171,6 +186,9 @@ if done("e8"):
                 prev = next((r["binding"] for r in reversed(rb) if r["i"] < ph * L), None)
                 sw = next((r["i"] - ph * L for r in seg if r["binding"] != prev), None)
                 M(f"DevRebPh{'ABCD'[ph]}Switch", "--" if sw is None else str(sw))
+                miss = next((r["i"] for r in seg if not r["met"]), None)
+                swi = next((r["i"] for r in seg if r.get("switched") and miss is not None and r["i"] >= miss), None)
+                M(f"DevRebPh{'ABCD'[ph]}React", "--" if swi is None else str(swi - miss))
         cmp_ = [r for r in rb if r.get("probe")]
         M("DevRebAgree", 100 * np.mean([r["agree"] for r in cmp_]) if cmp_ else float("nan"), "{:.1f}"); M("DevRebProbes", len(cmp_), "{:d}")
 
