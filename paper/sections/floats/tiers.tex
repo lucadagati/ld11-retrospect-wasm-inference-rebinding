@@ -3,7 +3,7 @@
 Experiment & Cloud (server) & Fog (lab machines) & Edge (boards)\\\midrule
 Engine profiles (\S\ref{sec:eval-engines}) & controller triggers $K$ calls per engine and model and stores the profiles & relay forwards the calls to the Coral board & every agent runs the calls on its local engines\\
 FPGA engine (\S\ref{sec:eval-fpga}) & controller triggers the profiling calls & -- & the VisionFive runs the worker and calls the FPGA locally, the Pi calls it as a peer engine\\
-Sandbox boundary (\S\ref{sec:eval-boundary}) & server starts the runs over SSH & -- & the agent of the Pi and of the VisionFive runs both guest variants locally\\
+Sandbox boundary (\S\ref{sec:eval-boundary}) & server starts the runs over SSH & -- & the agent of the Pi runs both guest variants locally (the in-sandbox variant does not compile on the VisionFive)\\
 Remote break-even (\S\ref{sec:eval-cross}) & controller sets the emulated delay with a signed message and collects the results & relay on the path to the Coral board & home agent adds the delay and calls the peer, peer agent serves\\
 Placement (\S\ref{sec:eval-place}) & controller probes the network, plans, deploys the bindings and collects the outcomes & relay on the path to the Coral board & agents host the functions and their Poisson generators and serve local and remote calls\\
 Failover (\S\ref{sec:eval-failover}) & monitor polls every 200\,ms, probes the candidates and rebinds & relay on the path to the fallback engine on the Coral board & function on the VisionFive bound to the Pi's LiteRT; the fault hits the link or the Pi agent\\

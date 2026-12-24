@@ -3,6 +3,13 @@
 import json, os, collections, math
 import numpy as np
 from scipy import stats
+# Per-scenario differences are differences of fractions (k/n); floating-point noise would break ties that are exact,
+# so scipy would rank them as distinct and skip its tie correction. Round before ranking.
+_wilcoxon_raw = stats.wilcoxon
+def _wilcoxon_ties(x, *a, **k):
+    import numpy as _np
+    return _wilcoxon_raw(_np.round(_np.asarray(x, dtype=float), 9), *a, **k)
+stats.wilcoxon = _wilcoxon_ties
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); D = os.path.join(R, "data"); G = os.path.join(os.environ.get("PAPER_DIR") or next((d for d in (os.path.join(R, "paper"), os.path.join(R, "..", "paper")) if os.path.isdir(d)), os.path.join(R, "paper")), "generated")
 def load(f):
     p = os.path.join(D, f); return [json.loads(l) for l in open(p)] if os.path.exists(p) else []
@@ -27,14 +34,20 @@ if T:
             a, o = T[(n, b, 64)], op[(n, b, 64)]
             rows.append(f"{lab} & {a['p50_us']:.0f} & {o['p50_us']:.0f} & {a['p99_us']:.0f} & {o['p99_us']:.0f} & {o['p99_us']/a['p99_us']:.1f}$\\times$\\\\")
     rows.append("\\bottomrule\\end{tabular}"); put("tab_duty.tex", "\n".join(rows) + "\n")
+    # all widths: ratio of the open-loop to the back-to-back p99 of the call latency
+    wa = [64, 128, 256, 512, 1024, 2048, 4096]
+    rows = ["\\begin{tabular}{@{}l" + "r" * len(wa) + "@{}}\\toprule", "Engine & " + " & ".join(str(x) for x in wa) + "\\\\\\midrule"]
+    for n, b, lab in ENG:
+        rows.append(lab + " & " + " & ".join(("%.1f" % (op[(n, b, x)]["p99_us"] / T[(n, b, x)]["p99_us"])) if (n, b, x) in T and (n, b, x) in op else "--" for x in wa) + "\\\\")
+    rows.append("\\bottomrule\\end{tabular}"); put("tab_duty_all.tex", "\n".join(rows) + "\n")
 
 # ---------------------------------------------------------------- fidelity of LiteRT / TPU vs the bit-exact kernel
 if prof:
-    rows = ["\\begin{tabular}{@{}lrrrr@{}}\\toprule", "Engine & $w{=}256$ & 1024 & 2048 & max. step\\\\\\midrule"]
+    rows = ["\\begin{tabular}{@{}lrrrrrr@{}}\\toprule", "Engine & $w{=}64$ & 256 & 1024 & 2048 & 4096 & max.\\\\\\midrule"]
     for b, lab in (("litert", "LiteRT"), ("tpu", "Edge TPU")):
-        xs = {x: [r["mismatch_frac"] for r in prof if r["backend"] == b and w(r["model"]) == x] for x in (256, 1024, 2048)}
+        xs = {x: [r["mismatch_frac"] for r in prof if r["backend"] == b and w(r["model"]) == x] for x in (64, 256, 1024, 2048, 4096)}
         mx = max([r["max_diff"] for r in prof if r["backend"] == b] or [0])
-        rows.append(lab + " & " + " & ".join("%.0f\\%%" % (100 * np.mean(xs[x])) if xs[x] else "--" for x in (256, 1024, 2048)) + f" & {mx}\\\\")
+        rows.append(lab + " & " + " & ".join("%.0f\\%%" % (100 * np.mean(xs[x])) if xs[x] else "--" for x in (64, 256, 1024, 2048, 4096)) + f" & {mx}\\\\")
     rows.append("\\bottomrule\\end{tabular}"); put("tab_fidelity.tex", "\n".join(rows) + "\n")
 
 # ---------------------------------------------------------------- placement campaigns
@@ -72,17 +85,26 @@ for p, lab in POL:
     cells = [("%.1f" % STAT[m]["mean"][p]) if m in STAT and p in STAT[m]["mean"] else "--" for m in main]
     if p == "ours": cells = ["\\textbf{%s}" % c for c in cells]; lab = "\\textbf{%s}" % lab
     rows.append(lab + " & " + " & ".join(cells) + "\\\\")
+    if p == "ours":   # percentile bootstrap interval over scenarios, as in the methods
+        ci = []
+        for m in main:
+            if m not in STAT: ci.append("--"); continue
+            v = per_scen(STAT[m]["by"], p, STAT[m]["scs"]); rng = np.random.default_rng(0)
+            bs = [100 * rng.choice(v, len(v)).mean() for _ in range(2000)]
+            ci.append("[%.0f, %.0f]" % (np.percentile(bs, 2.5), np.percentile(bs, 97.5)))
+        rows.append("\\quad 95\\,\\% CI & " + " & ".join("{\\scriptsize %s}" % c for c in ci) + "\\\\")
 rows.append("\\midrule Scenarios & " + " & ".join(str(len(STAT[m]["scs"])) if m in STAT else "--" for m in main) + "\\\\")
 rows.append("\\bottomrule\\end{tabular}"); put("tab_place_main.tex", "\n".join(rows) + "\n")
 # paired differences of the planner to each baseline, Holm-corrected within a family
 cols = main + ["Crowd"]
 rows = ["\\begin{tabular}{@{}l" + "r" * len(cols) + "@{}}\\toprule", "Planner minus & " + " & ".join(cols) + "\\\\\\midrule"]
-cache = {}
+cache = {}; DIFF_ROWS = []
 for m in cols:
     if m not in STAT: continue
     S = STAT[m]; pv = {}; dd = {}
     for p in S["pols"]:
         if p == "ours": continue
+        if m == "Crowd" and p not in ("least-loaded", "local"): continue   # only the baselines run in every crowd sample
         scs = common(S["by"], ["ours", p]); d = per_scen(S["by"], "ours", scs) - per_scen(S["by"], p, scs)
         try: pv[p] = float(stats.wilcoxon(d).pvalue) if np.any(d != 0) else 1.0
         except ValueError: pv[p] = 1.0
@@ -97,8 +119,55 @@ for p, lab in POL:
             c = "%+.1f" % d; c = c + "$^{*}$" if h < 0.05 else c
             cells.append(c)
         else: cells.append("--")
-    if any(c != "--" for c in cells): rows.append(lab + " & " + " & ".join(cells) + "\\\\")
-rows.append("\\bottomrule\\end{tabular}"); put("tab_place_diff.tex", "\n".join(rows) + "\n")
+    DIFF_ROWS.append((p, lab, cells))
+DIFF_HEAD = rows
+# main table again, with the Holm-corrected significance of each baseline against the planner (Wilcoxon, paired by scenario),
+# and the pre-registered crowd sample (PREREG H1: one-sided Wilcoxon, Holm over the two baselines)
+cp = fam_data(["v3/place_crowd4.jsonl"]); PR = None
+if cp and "ours" in cp:
+    pr_pols = [p for p in ("ours", "least-loaded", "local") if p in cp]; scs = common(cp, pr_pols)
+    mean = {p: 100 * per_scen(cp, p, scs).mean() for p in pr_pols}; pv = {}
+    for p in pr_pols[1:]:
+        d = per_scen(cp, "ours", scs) - per_scen(cp, p, scs); pv[p] = float(stats.wilcoxon(d, alternative="greater").pvalue) if np.any(d != 0) else 1.0
+    PR = dict(by=cp, scs=scs, mean=mean, holm=holm(pv))
+# the diff table, with the pre-registered crowd sample as its own column (paired differences, one-sided, Holm over two)
+DIFF_HEAD[1] = DIFF_HEAD[1].replace("\\\\\\midrule", (" & Crowd$^{\\dagger}$" if PR else "") + "\\\\\\midrule")
+DIFF_HEAD[0] = "\\begin{tabular}{@{}l" + "r" * (len(main) + 1 + (1 if PR else 0)) + "@{}}\\toprule"
+for p, lab, cells in DIFF_ROWS:
+    if PR:
+        if p in PR["holm"]:
+            d = 100 * (per_scen(cp, "ours", PR["scs"]) - per_scen(cp, p, PR["scs"])).mean()
+            cells = cells + ["%+.1f" % d + ("$^{*}$" if PR["holm"][p] < 0.05 else "")]
+        else: cells = cells + ["--"]
+    if any(c != "--" for c in cells): DIFF_HEAD.append(lab + " & " + " & ".join(cells) + "\\\\")
+DIFF_HEAD.append("\\bottomrule\\end{tabular}"); put("tab_place_diff.tex", "\n".join(DIFF_HEAD) + "\n")
+cols = main + (["Crowd$^{\\dagger}$"] if PR else [])
+def cell(m, p):
+    if m.startswith("Crowd"):
+        if p not in PR["mean"]: return "--"
+        c = "%.1f" % PR["mean"][p]
+        return c + ("$^{*}$" if p != "ours" and PR["holm"][p] < 0.05 else "")
+    if m in STAT and p in STAT[m]["mean"]:
+        c = "%.1f" % STAT[m]["mean"][p]
+        return c + ("$^{*}$" if p != "ours" and m in cache and p in cache[m][1] and cache[m][1][p] < 0.05 else "")
+    return "--"
+rows = ["\\begin{tabular}{@{}l" + "r" * len(cols) + "@{}}\\toprule", "Policy & " + " & ".join(cols) + "\\\\\\midrule"]
+for p, lab in POL:
+    cells = [cell(m, p) for m in cols]
+    if all(c == "--" for c in cells) and p != "least-loaded": continue
+    if p == "ours": cells = ["\\textbf{%s}" % c for c in cells]; lab = "\\textbf{%s}" % lab
+    rows.append(lab + " & " + " & ".join(cells) + "\\\\")
+    if p == "ours":
+        ci = []
+        for m in cols:
+            if m.startswith("Crowd"): v = per_scen(PR["by"], "ours", PR["scs"])
+            elif m in STAT: v = per_scen(STAT[m]["by"], p, STAT[m]["scs"])
+            else: ci.append("--"); continue
+            rng = np.random.default_rng(0); bs = [100 * rng.choice(v, len(v)).mean() for _ in range(2000)]
+            ci.append("[%.0f, %.0f]" % (np.percentile(bs, 2.5), np.percentile(bs, 97.5)))
+        rows.append("\\quad 95\\,\\% CI & " + " & ".join("{\\scriptsize %s}" % c for c in ci) + "\\\\")
+rows.append("\\midrule Scenarios & " + " & ".join((str(len(PR["scs"])) if m.startswith("Crowd") else (str(len(STAT[m]["scs"])) if m in STAT else "--")) for m in cols) + "\\\\")
+rows.append("\\bottomrule\\end{tabular}"); put("tab_place_main.tex", "\n".join(rows) + "\n")
 # repeated scenarios and crowd: mean (sd across repetitions) for the policies shared
 def rep_stats(files, scen_limit=None):
     out = collections.defaultdict(list)
@@ -144,24 +213,30 @@ if fo:
         for pol in ("static-remote", "static-local", "adaptive"):
             rs = [r for r in fo if r["kind"] == kind and r["policy"] == pol]
             if not rs: continue
+            # fault times as applied and logged: the experiment loop applies the scheduled fault and heal only between
+            # controller steps, so in adaptive runs they can lag the schedule (by up to 3.8 s for the heal under degradation)
+            fi = lambda r: next(e["t"] for e in r["events"] if e["ev"] == "fault_injected")
+            fh = lambda r: next((e["t"] for e in r["events"] if e["ev"] == "fault_healed"), r["heal_at"])
             ps = []
             for r in rs:
-                fw = [s_["p99"] for s_ in r["series"] if r["fail_at"] + 3 <= s_["s"] <= r["heal_at"] - 1 and s_["p99"] is not None and s_["p99"] == s_["p99"]]
-                if fw: ps.append(np.median(fw))
-            det = [[e for e in r["events"] if e["ev"] == "rebind"][0]["t"] - r["fail_at"] for r in rs if pol == "adaptive" and any(e["ev"] == "rebind" for e in r["events"])]
+                win = [s_ for s_ in r["series"] if fi(r) + 3 <= s_["s"] <= fh(r) - 1]
+                fw = [s_["p99"] for s_ in win if s_["ok"] > 0 and s_["p99"] is not None and s_["p99"] == s_["p99"]]
+                if len(fw) >= len(win) / 2: ps.append(np.median(fw))   # a p99 of the few completions of a dead binding is not a tail
+            p99c = f"{np.median(ps):.0f}" if ps else "n/a"
+            det = [[e for e in r["events"] if e["ev"] == "rebind"][0]["t"] - fi(r) for r in rs if pol == "adaptive" and any(e["ev"] == "rebind" for e in r["events"])]
             back = []
             for r in rs:
                 if pol != "adaptive": continue
-                bb = [e for e in r["events"] if e["ev"] in ("rebind", "rebind_back") and e["t"] > r["heal_at"]]
-                if bb: back.append(bb[0]["t"] - r["heal_at"])
-            rows.append(f"{names[pol]} & {100*np.mean([r['attain'] for r in rs]):.0f} & {np.mean([r['errors'] for r in rs]):.0f} & {np.median(ps):.0f} & " + (f"{np.median(det):.1f}" if det else "--") + " & " + (f"{np.median(back):.1f}" if back else "--") + "\\\\")
+                bb = [e for e in r["events"] if e["ev"] in ("rebind", "rebind_back") and e["t"] > fh(r)]
+                if bb: back.append(bb[0]["t"] - fh(r))
+            rows.append(f"{names[pol]} & {100*np.mean([r['attain'] for r in rs]):.0f} & {np.mean([r['errors'] for r in rs]):.0f} & {p99c} & " + (f"{np.median(det):.1f}" if det else "--") + " & " + (f"{np.median(back):.1f}" if back else "--") + "\\\\")
         if kind == "impair": rows.append("\\midrule")
     rows.append("\\bottomrule\\end{tabular}"); put("tab_failover.tex", "\n".join(rows) + "\n")
 
 # ---------------------------------------------------------------- robustness (crash injection, attacks)
 cr, at = load("crash.jsonl"), load("attacks.jsonl")
 if cr and at:
-    rows = ["\\begin{tabular}{@{}lrrrr@{}}\\toprule", "Board & Crashes & Consistent & Attacks & Rejected\\\\\\midrule"]
+    rows = ["\\begin{tabular}{@{}lrrrr@{}}\\toprule", "Board & Crashes & Consistent & Checks & Passed\\\\\\midrule"]
     for d, lab in (("rpi4", "Pi 4"), ("vf2", "VisionFive 2"), ("coral", "Coral Mini")):
         c = [r for r in cr if r["dev"] == d]; a = [r for r in at if r["dev"] == d]
         rows.append(f"{lab} & {len(c)} & {sum(1 for r in c if r['consistent'] and r['app_runs'])} & {len(a)} & {sum(1 for r in a if r['pass'])}\\\\")

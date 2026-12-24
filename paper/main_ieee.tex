@@ -17,12 +17,13 @@
 \input{generated/defaults}
 \input{generated/fpga}
 \IfFileExists{generated/v3.tex}{\input{generated/v3}}{}
+\IfFileExists{generated/review.tex}{\input{generated/review}}{}
 % Detail floats and sections live in supplementary.tex: references to them resolve to Table/Fig./Section S<n>.
 % Build: supplementary, main_ieee, supplementary, main_ieee (each document imports the other's labels).
 \externaldocument{supplementary}
 \newif\ifieee\ieeetrue % venue switch for the shared sections
 \newcommand{\sys}{\textsc{Retrospect}}
-\newcommand{\sysfull}{\textsc{Retrospect} (secuRE inTegration middlewaRe fOr cpS comPutE ConTinuum)}
+\newcommand{\sysfull}{\textsc{Retrospect}}
 \setlength{\emergencystretch}{3em}
 \begin{document}
 \title{Where Should an Edge WebAssembly Function Run Its Inference? Measurements and Run-Time Rebinding across Heterogeneous IoT Boards}

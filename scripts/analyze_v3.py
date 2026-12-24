@@ -11,6 +11,13 @@ so that no hypothesis is tested on a partial file. Hypotheses:
 import json, os, collections
 import numpy as np
 from scipy import stats
+# Per-scenario differences are differences of fractions (k/n); floating-point noise would break ties that are exact,
+# so scipy would rank them as distinct and skip its tie correction. Round before ranking.
+_wilcoxon_raw = stats.wilcoxon
+def _wilcoxon_ties(x, *a, **k):
+    import numpy as _np
+    return _wilcoxon_raw(_np.round(_np.asarray(x, dtype=float), 9), *a, **k)
+stats.wilcoxon = _wilcoxon_ties
 
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 D = os.environ.get("R2_V3_DIR") or os.path.join(R, "data", "v3"); RUN = os.environ.get("R2_RUN_DIR") or os.path.join(R, ".run")  # overrides only for testing
@@ -135,7 +142,7 @@ if done("netem"):
         for r in rows: cfg[(r["home"], r["binding"], r["model"])].append(r)
         for k, rs in cfg.items():
             better = [r["delay_ms"] for r in rs if r["p50_us"] < local_best(k[0], k[2])]
-            be[(mode,) + k] = max(better) if better else 0.0
+            be[(mode,) + k] = max(better) if better else None   # None: the remote engine never wins, even at 0 ms
     em = {(r["home"], r["binding"], r["model"], r["delay_ms"]): r for r in cx["emulated"]}
     for r in cx["real"]:
         e = em.get((r["home"], r["binding"], r["model"], r["delay_ms"]))
@@ -143,6 +150,14 @@ if done("netem"):
     keys = sorted({k[1:] for k in be})
     agree = sum(1 for k in keys if be.get(("emulated",) + k) == be.get(("real",) + k))
     M("CrossCfg", len(keys), "{:d}"); M("CrossBeAgree", agree, "{:d}")
+    # configurations whose break-even lies strictly inside the grid in either mode (not "never" and not "always")
+    gmax = max(r["delay_ms"] for r in cx["emulated"])
+    wins = [k for k in keys if any(be.get((m,) + k) is not None for m in ("emulated", "real"))]
+    M("CrossWins", len(wins), "{:d}"); M("CrossWinsAgree", sum(1 for k in wins if be.get(("emulated",) + k) == be.get(("real",) + k)), "{:d}")
+    M("CrossZeroOnly", sum(1 for k in wins if be.get(("emulated",) + k) == 0.0 and be.get(("real",) + k) == 0.0), "{:d}")
+    M("CrossInner", sum(1 for k in wins if any(0.0 < (be.get((m,) + k) or 0.0) < gmax for m in ("emulated", "real"))), "{:d}")
+    M("CrossNever", len(keys) - len(wins), "{:d}")
+    M("CrossDiffN", len(diffs), "{:d}")
     M("CrossPoints", len(cx["emulated"]), "{:d}"); M("CrossMissing", len(cx["emulated"]) - len(cx["real"]), "{:d}")   # points without a result (call errors)
     if diffs:
         M("CrossDiffMed", float(np.median(diffs)), "{:+.1f}"); M("CrossDiffLo", float(np.min(diffs)), "{:+.1f}"); M("CrossDiffHi", float(np.max(diffs)), "{:+.1f}")
@@ -180,7 +195,17 @@ if len(slots) == 3:
         rowsT.append(name + " & " + " & ".join(cells) + "\\\\")
     with open(os.path.join(GEN, "tab_reps_v3.tex"), "w") as f:
         f.write("\\begin{tabular}{@{}lrrrr@{}}\\toprule\n & " + " & ".join(n for _, n in fams) + "\\\\\\midrule\n")
-        f.write("\n".join(rowsT) + "\n\\midrule Agreement (\\%) & " + " & ".join(macros[f"vRep{t}Agree"] for t, _ in fams) + "\\\\\n\\bottomrule\\end{tabular}\n")
+        # paired per-scenario difference planner - heuristic over the three runs, with a percentile bootstrap interval
+        dcells = []
+        for fam, (t, _) in zip(("mixed", "stress", "cnn-mixed", "cnn-stress"), fams):
+            ps = collections.defaultdict(list)   # unit = scenario: average its three runs (n = 10)
+            for sl in slots:
+                fr = share(load(f"rep_{sl}_{fam}.jsonl"))
+                for k in sorted(set(fr["ours"]) & set(fr["least-loaded"])): ps[k].append(fr["ours"][k] - fr["least-loaded"][k])
+            d = 100 * np.array([np.mean(v) for _, v in sorted(ps.items())]); rng = np.random.default_rng(0); bs = [rng.choice(d, len(d)).mean() for _ in range(2000)]
+            dcells.append("%+.1f {\\scriptsize [%+.0f, %+.0f]}" % (d.mean(), np.percentile(bs, 2.5), np.percentile(bs, 97.5)))
+        f.write("\n".join(rowsT) + "\n\\midrule Planner $-$ heuristic & " + " & ".join(dcells) + "\\\\\n")
+        f.write("Agreement (\\%) & " + " & ".join(macros[f"vRep{t}Agree"] for t, _ in fams) + "\\\\\n\\bottomrule\\end{tabular}\n")
 
 # ---------------------------------------------------------------- E8 device tier (PREREG D6, characterisation)
 def loadsafe(f):

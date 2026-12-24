@@ -1,12 +1,14 @@
-\begin{tabular}{@{}lrrrr@{}}\toprule
-Policy & MLP-M & MLP-S & CNN-M & CNN-S\\\midrule
-\textbf{Planner} & \textbf{75.4} & \textbf{62.9} & \textbf{66.5} & \textbf{55.6}\\
-Planner, local only & 73.7 & 22.7 & 61.1 & 13.2\\
-Planner, no queueing & 69.9 & 51.4 & -- & --\\
-Planner, no network & 59.8 & 55.2 & -- & --\\
-Always local & 66.2 & 23.9 & 49.3 & 12.0\\
-Offload if TPU fits & 10.5 & 13.7 & 0.0 & 1.2\\
-Fastest idle engine & 45.3 & 38.2 & 46.9 & 55.0\\
-Random & 36.9 & 36.2 & 29.3 & 29.3\\
-\midrule Scenarios & 28 & 20 & 20 & 20\\
+\begin{tabular}{@{}lrrrrr@{}}\toprule
+Policy & MLP-M & MLP-S & CNN-M & CNN-S & Crowd$^{\dagger}$\\\midrule
+\textbf{Planner} & \textbf{75.4} & \textbf{62.9} & \textbf{66.5} & \textbf{55.6} & \textbf{50.0}\\
+\quad 95\,\% CI & {\scriptsize [67, 84]} & {\scriptsize [53, 73]} & {\scriptsize [56, 77]} & {\scriptsize [42, 69]} & {\scriptsize [44, 56]}\\
+Planner, local only & 73.7 & 22.7$^{*}$ & 61.1 & 13.2$^{*}$ & --\\
+Planner, no queueing & 69.9 & 51.4 & -- & -- & --\\
+Planner, no network & 59.8$^{*}$ & 55.2 & -- & -- & --\\
+Load-aware heuristic & -- & -- & -- & -- & 42.1$^{*}$\\
+Always local & 66.2$^{*}$ & 23.9$^{*}$ & 49.3 & 12.0$^{*}$ & 21.5$^{*}$\\
+Offload if TPU fits & 10.5$^{*}$ & 13.7$^{*}$ & 0.0$^{*}$ & 1.2$^{*}$ & --\\
+Fastest idle engine & 45.3$^{*}$ & 38.2$^{*}$ & 46.9 & 55.0 & --\\
+Random & 36.9$^{*}$ & 36.2$^{*}$ & 29.3$^{*}$ & 29.3$^{*}$ & --\\
+\midrule Scenarios & 28 & 20 & 20 & 20 & 80\\
 \bottomrule\end{tabular}

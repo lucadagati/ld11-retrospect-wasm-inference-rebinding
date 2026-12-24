@@ -73,6 +73,7 @@ if wo:
         if (bd, "g-nn") in t:
             ws = sorted(t[(bd, "g-nn")])
             ratio = [t[(bd, "g-native")][m]["wall_us_p50"] / t[(bd, "g-nn")][m]["wall_us_p50"] for m in ws if m in t[(bd, "g-native")]]
+            if not ratio: continue   # the in-sandbox guest does not compile on the VisionFive (no data, no legend entry)
             ax.plot(ws[:len(ratio)], ratio, marker="o", color=C[i], label={"rpi4": "RPi4 (aarch64)", "vf2": "VF2 (riscv64)"}[bd])
     ax.axhline(1, color="#555", lw=0.6); ax.set_xscale("log", base=2); ax.set_xlabel("hidden width"); ax.set_ylabel("in-sandbox / host-offload latency")
     ax.set_xticks([64, 256, 1024, 4096]); ax.set_xticklabels(["64", "256", "1024", "4096"]); ax.legend(fontsize=6)
@@ -114,9 +115,14 @@ if cx and prof:
         for (home, spec, col, ls, lab) in [("vf2", "remote:rpi4:r2q", C[0], "-", "VF2 $\\to$ RPi4 kernel"), ("vf2", "remote:coral:tpu", C[3], "-", "VF2 $\\to$ Coral TPU"), ("rpi4", "remote:vf2:r2q", C[1], "--", "RPi4 $\\to$ VF2 kernel")]:
             rs = sorted([r for r in cx if r["home"] == home and r["binding"] == spec and w(r["model"]) == m], key=lambda r: r["delay_ms"])
             if rs: ax.plot([r["delay_ms"] for r in rs], [r["p50_us"] / 1e3 for r in rs], ls, marker="o", color=col, label=lab)
-        ax.axhline(local_best("vf2", m) / 1e3, color=C[1], lw=0.8, ls=":"); ax.text(1, local_best("vf2", m) / 1e3 * 1.05, "VF2 local", color=C[1], fontsize=6)
+        # the best local engine of each caller (dotted, in the colour of the caller's curves' home)
+        ax.axhline(local_best("vf2", m) / 1e3, color=C[2], lw=0.9, ls=":", label="VF2 local (best)")
+        ax.axhline(local_best("rpi4", m) / 1e3, color=C[4], lw=0.9, ls=":", label="RPi4 local (best)")
         ax.set_xlabel("injected one-way delay on the remote call (ms)"); ax.set_title("width %d" % m, fontsize=8); ax.set_yscale("log")
-    axs[0].set_ylabel("call latency p50 (ms)"); axs[0].legend(fontsize=6, loc="lower right"); fig.savefig(os.path.join(FIG, "fig_crossover.pdf")); plt.close(fig)
+        ax.yaxis.set_major_formatter(matplotlib.ticker.FormatStrFormatter("%g")); ax.yaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
+        ax.set_ylabel("call latency p50 (ms)")
+    h_, l_ = axs[0].get_legend_handles_labels(); fig.legend(h_, l_, loc="upper center", ncol=5, fontsize=6, frameon=False)
+    fig.tight_layout(rect=[0, 0, 1, 0.88]); fig.savefig(os.path.join(FIG, "fig_crossover.pdf")); plt.close(fig)
     for m in (2048, 4096):
         for home, spec, tag in [("vf2", "remote:rpi4:r2q", "VfRpi"), ("vf2", "remote:coral:tpu", "VfTpu")]:
             rs = sorted([r for r in cx if r["home"] == home and r["binding"] == spec and w(r["model"]) == m], key=lambda r: r["delay_ms"])
@@ -133,11 +139,15 @@ if fo:
         for pol in ("static-local", "static-remote", "adaptive"):
             rs = [r for r in fo if r["policy"] == pol and r["kind"] == kind]
             if not rs: continue
-            r = rs[-1]; xs = [s["s"] for s in r["series"] if s["p99"] == s["p99"] and s["p99"] is not None]; ys = [s["p99"] for s in r["series"] if s["p99"] == s["p99"] and s["p99"] is not None]
+            r = rs[-1]
+            # seconds without any completed request are gaps, not interpolated; seconds with failed requests are marked
+            xs = [s["s"] for s in r["series"]]; ys = [s["p99"] if s["ok"] > 0 and s["p99"] is not None and s["p99"] == s["p99"] else float("nan") for s in r["series"]]
             ax.plot(xs, ys, color=lab[pol][1], label=lab[pol][0], lw=1.0 if pol != "adaptive" else 1.5)
+            fx = [s["s"] for s in r["series"] if s["err"] > 0]
+            if fx: ax.plot(fx, [1500 if pol == "static-remote" else 1100] * len(fx), ls="none", marker="x", ms=2.5, color=lab[pol][1])
         r0 = [r for r in fo if r["kind"] == kind][-1]
         ax.axhline(r0["slo_ms"], color="#555", lw=0.6, ls="--"); ax.axvspan(r0["fail_at"], r0["heal_at"], color="#999", alpha=0.12)
-        ax.set_yscale("log"); ax.set_xlabel("time (s)"); ax.set_title({"impair": "link degradation (+120 ms, stalls)", "partition": "peer outage (RPi4 agent stopped)"}[kind], fontsize=8)
+        ax.set_yscale("log"); ax.yaxis.set_major_locator(matplotlib.ticker.LogLocator(base=10, subs=(1, 3))); ax.yaxis.set_major_formatter(matplotlib.ticker.FormatStrFormatter("%g")); ax.set_xlabel("time (s)"); ax.set_title({"impair": "link degradation (+120 ms, stalls)", "partition": "peer outage (RPi4 agent stopped)"}[kind], fontsize=8)
     axs[0].set_ylabel("p99 per second (ms)"); axs[1].set_ylabel("p99 per second (ms)")
     h_, l_ = axs[0].get_legend_handles_labels(); fig.legend(h_, l_, loc="lower center", ncol=3, fontsize=6, frameon=False)
     fig.tight_layout(rect=[0, 0.06, 1, 1]); fig.savefig(os.path.join(FIG, "fig_failover.pdf")); plt.close(fig)
@@ -166,6 +176,13 @@ if fo:
 
 # ------------------------------------------------------------------ E4: placement campaigns (two families)
 from scipy import stats
+# Per-scenario differences are differences of fractions (k/n); floating-point noise would break ties that are exact,
+# so scipy would rank them as distinct and skip its tie correction. Round before ranking.
+_wilcoxon_raw = stats.wilcoxon
+def _wilcoxon_ties(x, *a, **k):
+    import numpy as _np
+    return _wilcoxon_raw(_np.round(_np.asarray(x, dtype=float), 9), *a, **k)
+stats.wilcoxon = _wilcoxon_ties
 POLS = ["ours", "ours-local", "ours-noq", "ours-nonet", "local", "accel-fit", "greedy", "random"]
 NAMES = {"ours": "\\textsc{Retrospect} planner", "ours-local": "planner, local engines only", "ours-noq": "planner w/o queueing", "ours-nonet": "planner w/o network",
          "local": "always local (best engine)", "accel-fit": "offload if model fits TPU", "greedy": "fastest engine (idle)", "random": "random binding"}

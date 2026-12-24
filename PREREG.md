@@ -313,3 +313,21 @@ miss in a phase to the next switch) were added to the reporting after the run; t
   has four cores; and the planner moves the CNNs to the Pi, which leaves enough CPU on the VisionFive for the MLPs
   (`ours`: 72 MLP functions on the CPU, 2 on the FPGA; `local` 19 and `least-loaded` 11 on the FPGA). The paper reports
   the faster link, this design check and its reason next to E5.
+
+**D12 (2026-12-24, 22:00, after all analyses; record of items not reported as registered, written during the internal review).**
+- *E2 incident.* The Wi-Fi outage of D7 aborted the deployment of scenario 42 (`least-loaded`, health check failed);
+  the controller re-ran it once with the same seed and index, as the exclusion rule requires, and it succeeded. The
+  paper reports H1 also without scenarios 35-45 as a sensitivity check (`analyze_review.py`, section 14).
+- *E3 dropped run.* In the `morning` slot of `cnn-stress`, the `ours` run of scenario 2 failed its deployment health
+  check twice (`.run/rep_morning_cnn-stress.log`) and was dropped as registered. The paper reports the family also with
+  that scenario removed from every run. E3 was registered without hypothesis tests; the Wilcoxon/Holm tests the paper
+  reports on E3 are labelled exploratory.
+- *E6* (native Edge TPU worker in C) was not run; the paper does not report it.
+- *E7* is reported as a Spearman correlation of the home board's signal with `p99_met` in the E2 sample; the registered
+  regression on signal and retries was not run.
+
+**D13 (2026-12-24, 23:00, after all analyses; numerical fix in the registered tests).** The per-scenario differences
+passed to the Wilcoxon test are differences of fractions; floating-point noise broke exact ties, so scipy ranked them as
+distinct and applied no tie correction. All analysis scripts now round the differences to 9 decimals before the test.
+H1 becomes one-sided p = 0.00094 instead of 0.00044 (still below the registered alpha = 0.025, and below 0.001 after
+Holm); no significance decision in the paper changes.

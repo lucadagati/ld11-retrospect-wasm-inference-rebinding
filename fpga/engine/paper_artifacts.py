@@ -22,7 +22,7 @@ tot_n = sum(v["n"] for v in M.values()); tot_ok = sum(v["exact"] for v in M.valu
 mac("Models", len(M)); mac("Vectors", next(iter(M.values()))["n"]); mac("TotalN", tot_n); mac("TotalExact", tot_ok)
 mac("MHz", "%g" % mhz); mac("Fmax", "%.1f" % float(fmax)); mac("Lanes", A["engine"]["lanes"])
 mac("LaneBytes", A["engine"]["wd"]); mac("WeightKB", A["engine"]["wd"] * A["engine"]["lanes"] // 1024)
-mac("Channels", A["engine"]["ch"]); mac("Luts", lut.group(1)); mac("LutPct", "%.0f" % (100 * int(lut.group(1)) / int(lut.group(2))))
+mac("Channels", A["engine"]["ch"]); mac("Luts", lut.group(1)); mac("LutPct", "%.0f" % (100 * int(lut.group(1)) / (int(lut.group(2)) // 2)))  # nextpnr-xilinx counts two SLICE_LUTX bels per 6-input LUT
 mac("Bram", b36.group(1)); mac("BramPct", "%.0f" % (100 * int(b36.group(1)) / int(b36.group(2)))); mac("BramEighteen", b18.group(1))
 mac("Dsp", dsp.group(1)); mac("Baud", "2"); mac("Date", A["date"][:10])
 rtt50 = [v["rtt_p50_us"] for v in M.values()]; rtt99 = [v["rtt_p99_us"] for v in M.values()]

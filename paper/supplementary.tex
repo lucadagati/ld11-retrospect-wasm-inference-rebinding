@@ -15,6 +15,7 @@
 \input{generated/defaults}
 \input{generated/fpga}
 \IfFileExists{generated/v3.tex}{\input{generated/v3}}{}
+\IfFileExists{generated/review.tex}{\input{generated/review}}{}
 % labels and citation numbers of the main text (main_ieee.tex), via xr-hyper
 \externalcitedocument{main_ieee}
 \newcommand{\sys}{\textsc{Retrospect}}
@@ -41,9 +42,12 @@ are generated from the raw results in the artifact repository by the same script
 \section{Testbed and engines}
 \input{sections/floats/testbed_fig}
 \input{sections/floats/tiers}
+\input{sections/floats/provenance}
 \suppsec{eval_boundary}
 \input{sections/floats/engines_fig}
 \input{sections/floats/duty}
+\input{sections/floats/duty_all}
+\input{sections/floats/duty_rounds}
 \input{sections/floats/cnn}
 \FloatBarrier
 \section{FPGA engine}\label{sec:supp-fpga}
@@ -51,11 +55,20 @@ are generated from the raw results in the artifact repository by the same script
 \FloatBarrier
 \section{Placement and planner accuracy}\label{sec:supp-pred}
 \input{sections/supp/eval_pred}
+\input{sections/floats/place_diff}
 \input{sections/floats/place_fig}
 \input{sections/floats/place_reps}
+\input{sections/floats/extra}
 \input{sections/floats/pred_tab}
 \input{sections/floats/pred_fig}
 \input{sections/floats/planscale}
+\FloatBarrier
+\section{Failover}
+Fig.~\ref{fig:failover} shows the per-second p99 of the last repetition of each policy in the failover test of Section~\ref{sec:eval-failover} (Table~\ref{tab:failover} in the main text).
+\input{sections/floats/failover_fig}
+\FloatBarrier
+\section{Device tier}\label{sec:supp-device}
+\input{sections/supp/eval_device}
 \FloatBarrier
 \section{Rollout, security, resources and operator}
 \suppsec{eval_robust}
