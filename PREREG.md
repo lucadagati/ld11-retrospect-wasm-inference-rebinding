@@ -165,6 +165,12 @@ Consequences:
   tool now uses `--update` (never overwrites a newer file on the other side).
   - E5 is re-run unchanged (same seed, script and policies) to restore the data. The re-run is the published E5;
     any difference from the outputs above is reported.
+  - *Re-run outcome* (00:42-04:07, 1200 rows, pre-registered analysis run once on the complete file): ours 98.3 %,
+    least-loaded 98.7 %, local 98.7 %, greedy 0.0 %; H2: ours - least-loaded -0.3 pp (1 scenario won, 2 lost, Holm
+    p = 0.564, not supported), ours - greedy +98.3 pp (Holm p < 0.001); H3: n = 0, not testable. `ours` and `local`
+    chose the same binding for all 300 functions (the CPU kernel of the home board); greedy bound all to LiteRT on the
+    Pi and dropped 123 454 requests. The differences from the first run (1-5 functions of 300 per policy) are within
+    the run-to-run noise of a single function; the conclusions are unchanged.
 - *E5b (new, confirmatory for H2b/H3b).* Family `accel2` (`gen_accel2` in `crates/r2-ctl/src/exp.rs`):
   - every function on the VisionFive: one or two CNN functions (cnn16/cnn32, which the FPGA cannot run) and two or
     three MLP functions (mlp128/256/512);
