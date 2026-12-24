@@ -19,7 +19,10 @@ GEN = os.path.join(P, "generated"); os.makedirs(GEN, exist_ok=True)
 macros = {}
 def M(name, val, fmt="{:.1f}"): macros["v" + name] = fmt.format(val) if not isinstance(val, str) else val
 def PV(name, p): M(name, "{<}0.001" if p < 0.001 else "{{=}}{:.3f}".format(p))   # p-values with their relation, use as $p\vX$; never 0.000
-def done(tag): return os.path.exists(os.path.join(RUN, tag + ".done"))
+# a campaign is analysed only when complete: its marker in .run (written by the campaign script at the end), or its
+# line in data/v3/COMPLETE (the markers recorded when the data were frozen, so that a clean copy of the repo reproduces)
+_FROZEN = {l.split()[0] for l in open(os.path.join(D, "COMPLETE")) if l.strip() and not l.startswith("#")} if os.path.exists(os.path.join(D, "COMPLETE")) else set()
+def done(tag): return os.path.exists(os.path.join(RUN, tag + ".done")) or tag in _FROZEN
 def load(f):
     p = os.path.join(D, f)
     return [json.loads(l) for l in open(p)] if os.path.exists(p) else []

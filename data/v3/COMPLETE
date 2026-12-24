@@ -1,0 +1,8 @@
+# campaigns whose .run/<tag>.done marker existed when the data were frozen (tag, marker time); read by scripts/analyze_v3.py
+crowd4 2026-12-24T01:54
+accel 2026-12-24T04:07
+netem 2026-12-24T02:29
+e8 2026-12-24T14:29
+reps_night 2026-12-24T05:13
+reps_morning 2026-12-24T13:18
+reps_afternoon 2026-12-24T14:24
