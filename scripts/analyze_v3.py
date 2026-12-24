@@ -148,8 +148,20 @@ if done("e8"):
         k = "".join(w.capitalize() for w in tag.replace("e8a_", "").replace("512", "fivetwelve").replace("64", "sixtyfour").replace("4", "four").replace("2", "two").split("_"))
         M(f"Dev{k}N", len(rs), "{:d}"); M(f"Dev{k}Pfifty", pq(e, 50), "{:.1f}"); M(f"Dev{k}Pnn", pq(e, 99), "{:.1f}")
         M(f"Dev{k}Svc", pq(sv, 50), "{:.2f}"); M(f"Dev{k}Air", pq([a - b for a, b in zip(e, sv)], 50), "{:.1f}")
-    rb = [r for r in rows if r.get("tag") == "e8b_rebind" and "binding" in r]
+    # E8b: the rule of the controller (e8b_rebind2, D10) is reported; the first version (e8b_rebind) is kept for the record
+    hs = [r for r in rows if "handshake_us" in r and r.get("tag", "").startswith("e8")]
+    if hs:
+        M("DevHandshake", pq([r["handshake_us"] for r in hs], 50) / 1e6, "{:.2f}"); M("DevJoin", pq([r["join_us"] for r in hs], 50) / 1e6, "{:.1f}")
+        M("DevSessions", len(hs), "{:d}")
+    rb1 = [r for r in rows if r.get("tag") == "e8b_rebind" and "binding" in r]
+    if rb1:
+        L1 = (1 + max(r["i"] for r in rb1)) // 4
+        M("DevRebOldMetB", 100 * np.mean([r["met"] for r in rb1 if L1 <= r["i"] < 2 * L1]), "{:.1f}")
+        M("DevRebOldLocal", 100 * np.mean([r["binding"] == "local" for r in rb1]), "{:.0f}")
+    rb = [r for r in rows if r.get("tag") == "e8b_rebind2" and "binding" in r] or rb1
     if rb:
+        M("DevRebSwitches", sum(r.get("switched", 0) for r in rb), "{:d}"); M("DevRebBursts", sum(1 for r in rb if r.get("burst")), "{:d}")
+        M("DevRebMet", 100 * np.mean([r["met"] for r in rb]), "{:.1f}")
         n = 1 + max(r["i"] for r in rb); L = n // 4
         for ph in range(4):
             seg = [r for r in rb if ph * L <= r["i"] < (ph + 1) * L]

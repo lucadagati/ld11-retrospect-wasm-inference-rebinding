@@ -1,0 +1,23 @@
+\begin{figure*}[tbp]\centering
+\begin{adjustbox}{max width=\textwidth}
+\begin{tikzpicture}[font=\scriptsize, x=1cm, y=1cm,
+  node/.style={draw, rounded corners=2pt, align=center, minimum height=1.0cm, fill=#1},
+  ln/.style={thick},
+  lab/.style={font=\scriptsize\itshape, inner sep=1pt, align=center}]
+  \node[node=blue!8, minimum width=3.0cm] (ctl) at (0,0) {Controller (server)\\planner, signed rollouts};
+  \node[node=gray!10, minimum width=3.4cm] (wifi) at (5.8,0) {WiFi LAN};
+  \node[node=orange!15, minimum width=3.4cm] (pi) at (3.4,-2.2) {Raspberry Pi 4\\Cortex-A72, \texttt{PREEMPT\_RT}\\agent + Wasmtime};
+  \node[node=orange!15, minimum width=3.4cm] (vf) at (8.2,-2.2) {VisionFive 2\\U74 (riscv64)\\agent + Wasmtime};
+  \node[node=gray!10, minimum width=2.8cm] (fog) at (10.2,0) {Fog node\\TCP relay (no auth)};
+  \node[node=green!12, minimum width=3.6cm] (co) at (15.6,0) {Coral Dev Board Mini\\Cortex-A35, USB Edge TPU\\agent + Wasmtime};
+  \draw[ln] (ctl) -- node[above,lab]{VPN} (wifi);
+  \draw[ln] (wifi.south) -- ++(0,-0.7) -| (pi.north);
+  \draw[ln] (wifi.south) -- ++(0,-0.7) -| (vf.north);
+  \draw[ln] (wifi) -- node[above,lab]{LAN} (fog);
+  \draw[ln] (fog) -- node[above,lab]{USB link} (co);
+  \draw[ln, dashed, red!60!black] (pi.east) -- node[above,lab,text=red!60!black]{WiFi peers} (vf.west);
+  \node[lab, text=red!60!black, anchor=north] at (15.6,-1.0) {no route to the other boards:\\hosts local functions and serves peers};
+\end{tikzpicture}\end{adjustbox}
+\caption{Testbed topology. The Raspberry Pi and the VisionFive share a WiFi LAN and call each other directly. The Coral board is reachable only through a TCP relay on a fog node, which bridges the LAN to the board's USB link. The controller reaches every board over a VPN, and all boards run the same static agent binary with Wasmtime.}
+\label{fig:testbed}
+\end{figure*}

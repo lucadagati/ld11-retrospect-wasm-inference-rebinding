@@ -239,3 +239,31 @@ SRAM, 4 MB flash), USB to the Mac mini, WiFi 2.4 GHz on the same access point as
   of the E8 build. The inference and placement paths are unchanged: the agents only add the device `Call` request,
   and placement rows also carry `t_end_ms` for the E7 join. Slots: night 2026-12-24 (after the E5 re-run), morning
   2026-12-25 10:00, afternoon 2026-12-26 15:00, never overlapping E8 (`run_at.sh`, `.run/e8.running`).
+
+**D9 (2026-12-24, 12:00, before the E3 morning/afternoon slots and before any E8 network data): E3 timing and E8 key.**
+- *E3 slots.* On Luca's decision the two remaining E3 repetitions do not wait for their slots (D8: 25/12 10:00,
+  26/12 15:00). They run back to back as soon as E8 frees the boards (`scripts/run_e3_now.sh`); the file names keep
+  the slot names `morning` and `afternoon`, and the actual start times are in `.run/e3now.log`. The three
+  repetitions therefore span night and afternoon of 24/12 rather than three times of day; the E3 analysis is
+  unchanged and reports the actual times.
+- *E8 device key.* The first E8 attempt (11:53) produced no rows: the controller writes Ed25519 keys as PKCS#8 v2
+  (ring), which wolfSSL rejects (`R2DEV ERROR identity`). `scripts/e8_build.sh` now re-encodes the same 32-byte seed
+  as PKCS#8 v1 (the derived public key equals the one in the device certificate), and the firmware prints the
+  wolfSSL return codes on failure. A 20-call check against the Pi then passed (TLS 1.3, handshake 1.44 s). The empty
+  output file of the failed attempt was removed; `run_e8.sh` now stops if its first run gives no rows and writes
+  `.run/e8.done` only when E8b produced rows. No design parameter of E8 changed.
+
+**D10 (2026-12-24, after the first E8b run, before its repetition): rebinding rule on the device.**
+- The first E8b run (tag `e8b_rebind`, 1201 rows, kept in `data/v3/e8_device.jsonl`) stayed on the local kernel for
+  all 1200 calls. With an objective of 20 ms in phases B-D the local kernel (about 50 ms) missed every call
+  (phase B: 0 % met) while the remote function answered the periodic probes in about 12 ms. Cause: the firmware
+  re-decided every call on sliding p99 estimates over the last 50 samples, and the remote estimate was refreshed only
+  by the probe every 20 calls; with 50 samples the p99 is the maximum, so one remote outlier (123 ms) pinned the
+  estimate for about 1000 calls. This is a design error of the firmware, not of the measured system.
+- The firmware now follows the controller's rule (Section 3, Fig. seq-rebind): the binding is kept until two
+  consecutive calls miss the objective; the other binding is then probed with 5 fresh calls, whose results replace its
+  estimate, and chosen if it meets the objective or is faster; each decision is followed by a hold of 20 calls; a
+  remote binding returns to the local kernel after two good periodic probes. Rows now carry `burst` and `switched`.
+- E8b is repeated unchanged otherwise (same phases, rate, netem hook) with tag `e8b_rebind2`, after the two E3 slots
+  (`E8_PART=b E8_AFTER=reps_afternoon.done`). The paper reports `e8b_rebind2` and states the outcome of the first
+  version (macros `DevRebOld*`).

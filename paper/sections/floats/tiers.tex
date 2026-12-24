@@ -1,0 +1,13 @@
+\begin{table*}[tbp]\centering\footnotesize
+\begin{tabular}{@{}p{0.17\textwidth}p{0.26\textwidth}p{0.2\textwidth}p{0.3\textwidth}@{}}\toprule
+Experiment & Cloud (server) & Fog (lab machines) & Edge (boards)\\\midrule
+Engine profiles (\S\ref{sec:eval-engines}) & controller triggers $K$ calls per engine and model and stores the profiles & relay forwards the calls to the Coral board & every agent runs the calls on its local engines\\
+FPGA engine (\S\ref{sec:eval-fpga}) & controller triggers the profiling calls & -- & the VisionFive runs the worker and calls the FPGA locally, the Pi calls it as a peer engine\\
+Sandbox boundary (\S\ref{sec:eval-boundary}) & server starts the runs over SSH & -- & the agent of the Pi and of the VisionFive runs both guest variants locally\\
+Remote break-even (\S\ref{sec:eval-cross}) & controller sets the emulated delay with a signed message and collects the results & relay on the path to the Coral board & home agent adds the delay and calls the peer, peer agent serves\\
+Placement (\S\ref{sec:eval-place}) & controller probes the network, plans, deploys the bindings and collects the outcomes & relay on the path to the Coral board & agents host the functions and their Poisson generators and serve local and remote calls\\
+Failover (\S\ref{sec:eval-failover}) & monitor polls every 200\,ms, probes the candidates and rebinds & relay on the path to the fallback engine on the Coral board & function on the VisionFive bound to the Pi's LiteRT; the fault hits the link or the Pi agent\\
+Rollout and security (\S\ref{sec:eval-robust}) & controller sends deployments, aborts the agent around the commit and mounts the attacks & relay (Coral board) & agents verify, stage, commit, recover and reject\\
+Resource efficiency (\S\ref{sec:eval-light}) & controller drives fixed-rate runs; the server reads the CPU counters over SSH & -- & Pi: Wasm vs container vs process; CPU time on the home and on the serving board\\
+Operator (\S\ref{sec:eval-operator}) & \texttt{kind} cluster and operator reconcile the custom resources & relay (Coral board) & the three agents apply the plans\\
+\bottomrule\end{tabular}\caption{Role of each tier of the continuum in each experiment.}\label{tab:tiers}\end{table*}

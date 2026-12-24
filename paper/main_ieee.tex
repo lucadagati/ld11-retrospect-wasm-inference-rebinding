@@ -9,15 +9,17 @@
 \usetikzlibrary{positioning,arrows.meta,fit,calc}
 \usepackage{xr-hyper}
 \usepackage[hidelinks]{hyperref}
-% Detail floats live in supplementary.tex (compile it first): references to them resolve to Table/Fig. S<n>
-\externaldocument{supplementary}
 \newcommand{\suppfloat}[1]{}
+\newcommand{\suppsec}[1]{}
 \sisetup{detect-all=true}
 \makeatletter\g@addto@macro{\UrlBreaks}{\do\-\do\/\do\_\do\.}\makeatother
 \input{generated/macros}
 \input{generated/defaults}
 \input{generated/fpga}
 \IfFileExists{generated/v3.tex}{\input{generated/v3}}{}
+% Detail floats and sections live in supplementary.tex: references to them resolve to Table/Fig./Section S<n>.
+% Build: supplementary, main_ieee, supplementary, main_ieee (each document imports the other's labels).
+\externaldocument{supplementary}
 \newif\ifieee\ieeetrue % venue switch for the shared sections
 \newcommand{\sys}{\textsc{Retrospect}}
 \newcommand{\sysfull}{\textsc{Retrospect} (secuRE inTegration middlewaRe fOr cpS comPutE ConTinuum)}

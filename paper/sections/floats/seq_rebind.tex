@@ -1,0 +1,30 @@
+\begin{figure*}[t]\centering
+\begin{tikzpicture}[font=\scriptsize, x=0.66cm, y=0.7cm,
+ head/.style={draw, rounded corners=1.5pt, minimum height=6mm, minimum width=22mm, fill=gray!14, align=center},
+ life/.style={dashed, gray!70}, msg/.style={-{Latex[length=1.6mm]}, thin}, rep/.style={-{Latex[length=1.6mm]}, thin, dashed},
+ note/.style={draw, rounded corners=1pt, fill=yellow!12, inner sep=1.8pt, align=center, font=\scriptsize}]
+\node[head] (F) at (0,0) {Wasm function}; \node[head] (H) at (5.5,0) {Home agent}; \node[head] (P) at (11,0) {Peer agent};
+\foreach \x in {0,5.5,11} \draw[life] (\x,-0.5) -- (\x,-5.9);
+\draw[msg] (0,-1.0) -- node[above]{compute(tensor)} (5.5,-1.0);
+\node[note, anchor=west] at (5.7,-1.75) {read the binding cell};
+\draw[msg] (5.5,-2.7) -- node[above]{NnInfer over mTLS} (11,-2.7);
+\node[note, anchor=west] at (11.2,-3.45) {run on TPU, LiteRT or kernel};
+\draw[rep] (11,-4.4) -- node[above]{output, engine time} (5.5,-4.4);
+\draw[rep] (5.5,-5.3) -- node[above]{output} (0,-5.3);
+\node[font=\scriptsize\bfseries] at (5.5,-6.6) {(a) call path};
+\end{tikzpicture}\hspace{0.5cm}
+\begin{tikzpicture}[font=\scriptsize, x=0.66cm, y=0.7cm,
+ head/.style={draw, rounded corners=1.5pt, minimum height=6mm, minimum width=22mm, fill=gray!14, align=center},
+ life/.style={dashed, gray!70}, msg/.style={-{Latex[length=1.6mm]}, thin}, rep/.style={-{Latex[length=1.6mm]}, thin, dashed},
+ note/.style={draw, rounded corners=1pt, fill=yellow!12, inner sep=1.8pt, align=center, font=\scriptsize}]
+\node[head] (H) at (0,0) {Home agent}; \node[head] (C) at (5.6,0) {Controller};
+\foreach \x in {0,5.6} \draw[life] (\x,-0.5) -- (\x,-5.9);
+\draw[msg] (5.6,-1.0) -- node[above]{Stats} (0,-1.0);
+\draw[rep] (0,-1.9) -- node[above]{windowed p99, errors} (5.6,-1.9);
+\node[note] at (2.8,-2.85) {two violations:\\probe all candidates};
+\draw[msg] (5.6,-4.0) -- node[above]{SetBinding(signed)} (0,-4.0);
+\node[note, anchor=west] at (0.2,-4.8) {swap backend pointer, reset window};
+\node[font=\scriptsize\bfseries] at (2.8,-6.6) {(b) rebinding};
+\end{tikzpicture}
+\caption{Call path of a WASI-NN function and run-time rebinding. (a) The function never notices where its call is served. (b) The controller, polling every 200~ms, swaps the backend of a running function after it detects a violation.}\label{fig:seq-rebind}
+\end{figure*}

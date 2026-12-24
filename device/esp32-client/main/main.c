@@ -207,9 +207,13 @@ static uint32_t win_p99(const win_t *w) {
     return w->n ? t[(w->n * 99) / 100 < w->n ? (w->n * 99) / 100 : w->n - 1] : UINT32_MAX;
 }
 
-// Rebinding on the device (E8 point 4): local INT8 kernel or remote function, chosen per call with the controller's
-// rule on sliding p99 estimates. slo=<ms>/<ms>/... are equal-length phases of the n calls. Every 20 calls the other
-// binding is also run on the same request (keeps its estimate fresh, and compares local and remote outputs).
+// Rebinding on the device (E8 point 4), with the controller's rule (Fig. seq-rebind): the binding is kept until two
+// consecutive calls miss the objective; then the other binding is probed with K fresh calls and chosen if it meets the
+// objective or is faster than the current one; every decision is followed by a hold of H calls. A remote binding returns
+// to the local kernel (preferred) after two good periodic probes. slo=<ms>/<ms>/... are equal-length phases of the n
+// calls. Every 20 calls the other binding also runs the same request, which compares local and remote outputs.
+// (A first version re-decided every call on sliding windows and probed only every 20 calls: one outlier then pinned
+// the sparse remote estimate for hundreds of calls; PREREG D10.)
 static void run_rebind(WOLFSSL *ssl) {
     r2q_model *m = model_by_name(C.model);
     if (!m) { printf("R2DEV ERROR model %s\n", C.model); return; }
@@ -225,9 +229,28 @@ static void run_rebind(WOLFSSL *ssl) {
     }
     printf("{\"init\":1,\"local_p99_us\":%lu,\"remote_p99_us\":%lu,\"weights\":\"%s\"}\n", (unsigned long)win_p99(&wl), (unsigned long)win_p99(&wr), in_ram ? "ram" : "flash");
     int64_t period = (int64_t)(1e6 / C.rate), next = esp_timer_get_time();
+    enum { K = 5, H = 20 };
+    int remote = 0, viol = 0, hold = 0, good = 0;
     for (int i = 0; i < C.n; i++) {
-        double s = slo[(i * ns) / C.n]; uint32_t lp = win_p99(&wl), rp = win_p99(&wr), slo_us = s * 1000;
-        int remote = !(lp <= slo_us) && (rp <= slo_us || rp < lp);   // prefer local when it meets the objective
+        double s = slo[(i * ns) / C.n]; uint32_t slo_us = s * 1000;
+        int burst = 0, switched = 0;
+        if (hold > 0) hold--;
+        else if (viol >= 2) {
+            // probe the other binding with K fresh calls; its estimate is replaced by them
+            win_t f = { 0 };
+            for (int k = 0; k < K; k++) {
+                guest_input(2000000 + i * K + k, x, 64); int64_t e;
+                if (!remote) e = remote_call(ssl, 2000000 + i * K + k, &ck, &svc, &nn);
+                else { int64_t t = esp_timer_get_time(); r2q_infer(m, x, y); e = esp_timer_get_time() - t; }
+                if (e >= 0) win_add(&f, e);
+            }
+            burst = K;
+            uint32_t fp = win_p99(&f), cp = win_p99(remote ? &wr : &wl);
+            if (remote) wl = f; else wr = f;
+            if (fp <= slo_us || fp < cp) { remote = !remote; switched = 1; }
+            viol = 0; hold = H; good = 0;
+        } else if (remote && good >= 2) { remote = 0; switched = 1; viol = 0; hold = H; good = 0; }
+        uint32_t lp = win_p99(&wl), rp = win_p99(&wr);
         int probe = (i % 20) == 19;
         int64_t lat = -1, other = -1; uint32_t ckl = 0, ckr = 0;
         guest_input(i, x, 64);
@@ -236,11 +259,13 @@ static void run_rebind(WOLFSSL *ssl) {
             int64_t e;
             if (use_remote) { e = remote_call(ssl, i, &ckr, &svc, &nn); if (e >= 0) win_add(&wr, e); }
             else { int64_t t = esp_timer_get_time(); r2q_infer(m, x, y); e = esp_timer_get_time() - t; win_add(&wl, e); ckl = guest_checksum(y, r2q_out(m)); }
-            if (pass) other = e; else lat = e;
+            if (pass) { other = e; if (remote) good = (e >= 0 && e <= slo_us) ? good + 1 : 0; } else lat = e;
         }
-        printf("{\"i\":%d,\"slo_ms\":%.1f,\"binding\":\"%s\",\"lat_us\":%lld,\"met\":%d,\"local_p99_us\":%lu,\"remote_p99_us\":%lu,\"probe\":%d,\"other_us\":%lld,\"agree\":%d,\"rssi\":%d}\n",
-               i, s, remote ? "remote" : "local", lat, lat >= 0 && lat <= slo_us, (unsigned long)lp, (unsigned long)rp, probe, other,
-               probe ? (ckl == ckr) : -1, (i % 50) ? 0 : rssi());
+        int met = lat >= 0 && lat <= slo_us;
+        viol = met ? 0 : viol + 1;
+        printf("{\"i\":%d,\"slo_ms\":%.1f,\"binding\":\"%s\",\"lat_us\":%lld,\"met\":%d,\"local_p99_us\":%lu,\"remote_p99_us\":%lu,\"probe\":%d,\"other_us\":%lld,\"agree\":%d,\"burst\":%d,\"switched\":%d,\"rssi\":%d}\n",
+               i, s, remote ? "remote" : "local", lat, met, (unsigned long)lp, (unsigned long)rp, probe, other,
+               probe ? (ckl == ckr) : -1, burst, switched, (i % 50) ? 0 : rssi());
         next += period;
         int64_t wait = next - esp_timer_get_time();
         if (wait > 0) vTaskDelay(pdMS_TO_TICKS(wait / 1000)); else next = esp_timer_get_time();
@@ -254,9 +279,10 @@ void app_main(void) {
     int64_t join_us = wifi_up();
     wolfSSL_Init();
     WOLFSSL_CTX *ctx = wolfSSL_CTX_new(wolfTLSv1_3_client_method());
-    if (!ctx || wolfSSL_CTX_use_certificate_buffer(ctx, cert_start, cert_end - cert_start, WOLFSSL_FILETYPE_ASN1) != WOLFSSL_SUCCESS ||
-        wolfSSL_CTX_use_PrivateKey_buffer(ctx, key_start, key_end - key_start, WOLFSSL_FILETYPE_ASN1) != WOLFSSL_SUCCESS) {
-        printf("R2DEV ERROR identity\n"); return;
+    int rc_cert = ctx ? wolfSSL_CTX_use_certificate_buffer(ctx, cert_start, cert_end - cert_start, WOLFSSL_FILETYPE_ASN1) : -1;
+    int rc_key = ctx ? wolfSSL_CTX_use_PrivateKey_buffer(ctx, key_start, key_end - key_start, WOLFSSL_FILETYPE_ASN1) : -1;
+    if (rc_cert != WOLFSSL_SUCCESS || rc_key != WOLFSSL_SUCCESS) {
+        printf("R2DEV ERROR identity cert=%d key=%d\n", rc_cert, rc_key); return;
     }
     // Trust is by pinning, checked right after the handshake and before any request (as in r2_core::tls)
     wolfSSL_CTX_set_verify(ctx, WOLFSSL_VERIFY_NONE, NULL);

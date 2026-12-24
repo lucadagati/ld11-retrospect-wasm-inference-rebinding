@@ -4,7 +4,7 @@ password is read from stdin and never printed or stored), and collect its JSON l
 usage: e8_device.py PORT OUT.jsonl key=value ...   (keys: host port pin app n rate ps tag; ssid defaults to $R2_WIFI_SSID)"""
 import json, os, serial, subprocess, sys, time
 port, out = sys.argv[1], sys.argv[2]
-kv = dict(a.split("=", 1) for a in sys.argv[3:]); kv.setdefault("ssid", os.environ["R2_WIFI_SSID"])
+kv = dict(a.split("=", 1) for a in sys.argv[3:]); "ssid" in kv or kv.update(ssid=os.environ["R2_WIFI_SSID"])
 # on<i>=<shell command>: run (in the background) when call i is reported, e.g. to apply netem in a phase (E8b)
 hooks = {int(k[2:]): kv.pop(k) for k in list(kv) if k.startswith("on") and k[2:].isdigit()}
 pw = sys.stdin.readline().rstrip("\n")

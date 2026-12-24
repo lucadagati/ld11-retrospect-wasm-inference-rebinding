@@ -1,0 +1,64 @@
+\documentclass[journal,onecolumn,11pt]{IEEEtran}
+% Supplementary material of the IEEE IoT Journal version (main_ieee.tex). Compile this file before main_ieee.tex:
+% the main text cites these floats as Table/Fig. S<n> through xr-hyper.
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,graphicx,booktabs,multirow,xcolor,siunitx,url,cite,placeins}
+\usepackage{adjustbox}
+\setlength{\tabcolsep}{4pt}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,calc}
+\usepackage{xr-hyper}
+\usepackage[hidelinks]{hyperref}
+\sisetup{detect-all=true}
+\input{generated/macros}
+\input{generated/defaults}
+\input{generated/fpga}
+\IfFileExists{generated/v3.tex}{\input{generated/v3}}{}
+% labels and citation numbers of the main text (main_ieee.tex), via xr-hyper
+\externalcitedocument{main_ieee}
+\newcommand{\sys}{\textsc{Retrospect}}
+\newcommand{\suppfloat}[1]{\input{sections/floats/#1}}
+\newcommand{\suppsec}[1]{\input{sections/supp/#1}}
+\newif\ifieee\ieeetrue
+\renewcommand{\thetable}{S\arabic{table}}
+\renewcommand{\thefigure}{S\arabic{figure}}
+\renewcommand{\thesection}{S\arabic{section}}
+\begin{document}
+\title{Supplementary Material for ``Where Should an Edge WebAssembly Function Run Its Inference? Measurements and Run-Time Rebinding across Heterogeneous IoT Boards''}
+\author{Luca~D'Agati, Giuseppe~Tricomi, Fabio~Orazio~Mirto, and~Giovanni~Merlino}
+\maketitle
+This document holds the detailed tables and figures cited in the main text as Table~S$n$ and Fig.~S$n$. All the values
+are generated from the raw results in the artifact repository by the same scripts as the main text.
+
+\section{Design and planner}
+\input{sections/floats/seq_rebind}
+\suppsec{design_trust}
+\suppsec{design_rollout}
+\suppsec{design_impl}
+\input{sections/floats/workflow}
+\FloatBarrier
+\section{Testbed and engines}
+\input{sections/floats/testbed_fig}
+\input{sections/floats/tiers}
+\suppsec{eval_boundary}
+\input{sections/floats/engines_fig}
+\input{sections/floats/duty}
+\input{sections/floats/cnn}
+\FloatBarrier
+\section{FPGA engine}\label{sec:supp-fpga}
+\suppsec{eval_fpga}
+\FloatBarrier
+\section{Placement and planner accuracy}
+\input{sections/floats/place_fig}
+\input{sections/floats/place_reps}
+\input{sections/floats/pred_tab}
+\input{sections/floats/pred_fig}
+\input{sections/floats/planscale}
+\FloatBarrier
+\section{Rollout, security, resources and operator}
+\suppsec{eval_robust}
+\suppsec{eval_light}
+\suppsec{eval_operator}
+\FloatBarrier
+\end{document}
