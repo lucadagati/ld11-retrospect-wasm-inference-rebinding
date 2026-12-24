@@ -14,12 +14,14 @@
  band/.style={draw=none, rounded corners=4pt}, tier/.style={rotate=90, font=\small\bfseries, anchor=center},
  ctlarr/.style={-{Latex[length=1.7mm]}, thin}, flow/.style={-{Latex[length=1.5mm]}, thin},
  remarr/.style={-{Latex[length=1.7mm]}, thin, dashed, color=red!60!black},
+ devarr/.style={-{Latex[length=1.7mm]}, thin, densely dotted, color=blue!60!black},
  remarr2/.style={{Latex[length=1.7mm]}-{Latex[length=1.7mm]}, thin, dashed, color=red!60!black}]
 % ---------------- continuum tiers ----------------
 \fill[band, fill=blue!4]   (-1.0,5.75) rectangle (23.0,7.05);
 \fill[band, fill=gray!7]   (-1.0,4.30) rectangle (23.0,5.65);
 \fill[band, fill=orange!4] (-1.0,0.15) rectangle (23.0,4.20);
-\node[tier] at (-0.6,6.40) {Cloud}; \node[tier] at (-0.6,4.98) {Fog}; \node[tier] at (-0.6,2.18) {Edge};
+\fill[band, fill=green!4]  (-1.0,-1.30) rectangle (23.0,0.05);
+\node[tier] at (-0.6,6.40) {Cloud}; \node[tier] at (-0.6,4.98) {Fog}; \node[tier] at (-0.6,2.18) {Edge}; \node[tier] at (-0.6,-0.62) {Device};
 % ---------------- cloud: controller ----------------
 \node[ctl] (op) at (2.6,6.40) {K8s operator\\\texttt{Application}/\texttt{Device} CRs};
 \node[ctl] (pl) at (7.2,6.40) {planner\\open-loop profiles, probes, M/G/$k$};
@@ -54,9 +56,14 @@
 \draw[remarr] (c2.east) -| ([xshift=-5mm]relay.south);
 \draw[remarr] ([xshift=5mm]relay.south) |- (A3.west |- c3.east);
 \node[color=red!60!black, align=center, inner sep=1pt] at (11.9,1.4) {calls from Pi and VF2;\\Coral has no route back};
+% ---------------- device tier: MCU client ----------------
+\node[box, fill=green!12, minimum width=52mm, align=center] (esp) at (5.5,-0.62) {ESP32 sensor client (Xtensa LX6)\\local INT8 kernel, device identity};
+\draw[devarr] ([xshift=-12mm]esp.north) |- (2.6,0.45) -- (A1.south);
+\draw[devarr] ([xshift=12mm]esp.north) |- (7.7,0.45) -- (7.7,0.93);
+\node[color=blue!60!black, anchor=west, align=left, inner sep=1pt] at (8.6,-0.62) {calls only (no deploy, no rebind):\\pinned mTLS 1.3 over WiFi};
 % ---------------- fog: FPGA host ----------------
 \end{tikzpicture}}
-\caption{Architecture across the compute continuum. The cloud tier holds the control plane (declarative state, planning, monitoring and trust), the optional fog tier holds relays, gateways and shared accelerator hosts, and the edge tier holds the boards that run the Wasm functions next to their sensors. Solid black arrows: control plane, a single channel from the controller to every agent, and the local call path of a function. The native kernel runs inside the agent, the workers (dashed boxes) are separate processes reached over loopback. Dashed red arrows: rebound calls served by an engine of a peer agent. The Pi and the VisionFive call each other directly, and both reach the Coral board only through a TCP relay on a fog node. The FPGA engine hangs off the VisionFive and is reached through a worker like the other accelerators. Table~\ref{tab:tiers} lists which machine plays which tier in each experiment.}\label{fig:arch}
+\caption{Architecture across the compute continuum. The cloud tier holds the control plane (declarative state, planning, monitoring and trust), the optional fog tier holds relays, gateways and shared accelerator hosts, and the edge tier holds the boards that run the Wasm functions next to their sensors. Solid black arrows: control plane, a single channel from the controller to every agent, and the local call path of a function. The native kernel runs inside the agent, the workers (dashed boxes) are separate processes reached over loopback. Dashed red arrows: rebound calls served by an engine of a peer agent. The Pi and the VisionFive call each other directly, and both reach the Coral board only through a TCP relay on a fog node. The FPGA engine hangs off the VisionFive and is reached through a worker like the other accelerators. Dotted blue arrows: the device tier, a microcontroller that calls functions on the boards with a device identity and can also run the same kernel itself. Table~\ref{tab:tiers} lists which machine plays which tier in each experiment.}\label{fig:arch}
 \end{figure*}
 Three kinds of components cooperate (Fig.~\ref{fig:arch}). The \emph{controller} runs on any machine, here a server in the Kubernetes control plane. It owns an Ed25519 signing key, the device inventory, the latency profiles and the planner. The \emph{agent} is a single static binary that we build once per instruction set. It embeds Wasmtime~\cite{wasmtime}, hosts Wasm functions, serves remote inference calls to peers and applies signed commands. An \emph{engine} is a way to execute a quantised network, for example the agent's built-in INT8 kernel, a LiteRT worker or an Edge TPU worker. Workers are small local processes that the agent reaches over loopback. The accelerator is therefore a property of a \emph{node} and not of a function.
 
@@ -102,32 +109,15 @@ A binding is either \texttt{Local(engine)} or \texttt{Remote(peer, engine)}. Whe
 \subsection{Identity, enrolment and attestation}
 Each agent generates an Ed25519 key pair when it first starts. We treat its self-signed certificate as a container for the key, because trust comes from pinning the SHA-256 of the certificate. Validity periods are ignored, which matters on boards whose clocks cannot be trusted (our Edge TPU board reports 2019). The controller's public key, its certificate hash and a one-time token are provisioned to the agent. For enrolment, the controller sends a nonce and the agent answers with its public key, its capabilities, a signature over the nonce and an HMAC of the nonce, its key and its certificate hash under the token. The controller accepts only if the HMAC verifies with the certificate it \emph{observed} on the TLS channel (channel binding), so a machine in the middle without the token cannot enrol. Both sides then authenticate by pinning, and a signed peer list distributed by the controller lets agents verify each other.
 
+Devices are a second, weaker role. The controller issues a device identity, an Ed25519 key and certificate that it keeps in its state, and it marks the certificate hash as a device in the signed peer list. An agent accepts a TLS session from a device, but it serves only one request on it: a call of a deployed function, which runs once with the function's current binding and returns the output checksum with the service time. Any other request from a device, including deployment, rebinding and status queries, is refused, and a device that is not in the peer list fails the handshake. The device in turn pins the certificate hash of the agent it calls. The same framing and CBOR encoding as between agents are used, so a microcontroller needs only a TLS~1.3 stack with Ed25519 and a few hundred lines of encoding code (Section~\ref{sec:eval}).
+
 Attestation is software-only. The agent signs a fresh nonce together with the SHA-256 of its own executable, the kernel release, the board model and the list of deployed functions with their versions. We do not claim hardware-rooted trust, since none of the boards offers a TPM or TrustZone service we could use. The guarantee is therefore limited to detecting an agent binary that differs from the one the controller expects.
 
 \subsection{Atomic, rollback-protected rollout}
 A deployment manifest names the Wasm module and model artifacts by SHA-256, the environment, the initial binding, the objective and a strictly increasing sequence number. The controller signs it under a domain tag (manifest, binding, peer list, impairment), so that a signature valid for one message type cannot be replayed as another. The agent processes a deployment in four steps. First it verifies (i)~the signature, the sequence number, which must be greater than the one installed (anti-rollback), and optionally the binding to the agent build. It then stages (ii) the deployment by checking every blob hash, installing the model files into a content-checked library in which a name may not be reused with different content, compiling the module and writing the signed manifest into a staging directory. In the third step (iii) it instantiates the function in a throw-away instance and calls its \texttt{health} export, which runs the inference path end to end. The last step (iv) commits the deployment: the agent records the pointer to the previous version, writes a new pointer file, flushes it to stable storage and renames it into place atomically, and only afterwards swaps the in-memory function table. A failure before the rename leaves the running version untouched. On restart the agent reloads the version the pointer designates (falling back to the previous one if that fails verification) and deletes any half-staged state. Fig.~\ref{fig:seq-rollout} shows the sequence, and Section~\ref{sec:eval-atomic} tests it by aborting the agent before and after the rename.
 
 
-\begin{figure*}[t]\centering
-\begin{tikzpicture}[font=\scriptsize, x=0.8cm, y=0.7cm,
- head/.style={draw, rounded corners=1.5pt, minimum height=6mm, minimum width=22mm, fill=gray!14, align=center},
- life/.style={dashed, gray!70}, msg/.style={-{Latex[length=1.6mm]}, thin}, rep/.style={-{Latex[length=1.6mm]}, thin, dashed},
- note/.style={draw, rounded corners=1pt, fill=yellow!12, inner sep=1.8pt, align=center, font=\scriptsize}]
-\node[head] (C) at (0,0) {Controller}; \node[head] (A) at (10,0) {Agent}; \node[head] (F) at (20,0) {Wasm function};
-\foreach \x in {0,10,20} \draw[life] (\x,-0.5) -- (\x,-9.6);
-\draw[msg] (0,-1.0) -- node[above]{Hello(nonce)} (10,-1.0);
-\draw[msg] (10,-2.0) -- node[above]{Enroll(key, capabilities, MAC, signature)} (0,-2.0);
-\node[note, anchor=west] at (0.2,-2.75) {MAC checked against the certificate seen on the channel; certificate pinned};
-\draw[msg] (0,-3.7) -- node[above]{PutBlob(module, model files)} (10,-3.7);
-\draw[msg] (0,-4.6) -- node[above]{Deploy(signed manifest, sequence $n$)} (10,-4.6);
-\node[note, anchor=west] at (10.2,-5.35) {verify signature, $n>$ installed, blob hashes; stage: install models, compile};
-\draw[msg] (10,-6.4) -- node[above]{health()} (20,-6.4);
-\draw[rep] (20,-7.3) -- node[above]{ok} (10,-7.3);
-\node[note, anchor=west] at (10.2,-8.05) {commit: write pointer, flush, atomic rename; swap table};
-\draw[rep] (10,-9.0) -- node[above]{Deployed($n$)} (0,-9.0);
-\end{tikzpicture}
-\caption{Sequence diagram of enrolment and of an atomic rollout. A failure before the atomic rename leaves the running version untouched.}\label{fig:seq-rollout}
-\end{figure*}
+\suppfloat{seq_rollout}
 
 \subsection{Implementation}
 Both the agent and the controller are written in Rust. For the two accelerator workers we used small Python processes, which the agent reaches over loopback and which run under a supervisor with a watchdog, since the USB accelerator can wedge inside a call. We wrote the built-in INT8 kernel to reproduce the fixed-point requantisation of TFLite bit by bit, so that every other engine can be checked against it. The FPGA engine of Section~\ref{sec:eval-fpga} has a worker of the same kind, on the VisionFive, and is reached over the same loopback protocol. The agents are cross-compiled, and a single binary therefore runs even on the old operating-system image of the Coral board. The source code, the guest functions and the measurement scripts are available in the repository listed in the availability statement.

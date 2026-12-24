@@ -1,6 +1,6 @@
 #!/bin/bash
 # E8 (PREREG D6) preparation on the controller, only after the other campaigns: agents with Call and the device role
-# on rpi4 and vf2, the device in the signed peer list, the E8 functions, and a check with the device identity.
+# on rpi4 and vf2 (and the controller binary), the device in the signed peer list, the E8 functions, and a check with the device identity.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 B=target-e8/release; C="$B/r2-ctl --state .run/ctl"; W=guests/wasm/g-nn.wasm
@@ -8,6 +8,8 @@ for t in aarch64-unknown-linux-gnu riscv64gc-unknown-linux-gnu; do
   [ -e target/$t/release/r2-agent.pre-e8 ] || cp -p target/$t/release/r2-agent target/$t/release/r2-agent.pre-e8
   cp target-e8/$t/release/r2-agent target/$t/release/r2-agent
 done
+[ -e target/release/r2-ctl.pre-e8 ] || cp -p target/release/r2-ctl target/release/r2-ctl.pre-e8
+cp target-e8/release/r2-ctl target/release/r2-ctl   # same planner; placement rows also carry t_end_ms (E7 join, used from E3 on)
 scripts/redeploy.sh rpi4 vf2
 sleep 8
 $C peers

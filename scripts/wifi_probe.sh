@@ -19,8 +19,10 @@ H=$(hostname)
 while :; do
   T=$(date +%s.%N)
   P=$(awk -v i="$IF:" '$1==i{gsub("\\.","",$3); gsub("\\.","",$4); print $3, $4, $9}' /proc/net/wireless)
+  [ -n "$P" ] || P="null null null"
   S=/sys/class/net/$IF/statistics
-  C="$(cat $S/tx_packets) $(cat $S/rx_packets) $(cat $S/tx_errors) $(cat $S/tx_dropped)"
+  rd() { cat "$1" 2>/dev/null || echo null; }   # adapter gone for a moment (USB reset): null, keep the row valid JSON
+  C="$(rd $S/tx_packets) $(rd $S/rx_packets) $(rd $S/tx_errors) $(rd $S/tx_dropped)"
   if [ -n "$IW" ]; then
     D=$( { $IW dev $IF station dump; $IW dev $IF link; } 2>/dev/null | awk '
       function num(s){sub(/^[^:]*:[ \t]*/,"",s); split(s,a," "); return a[1]}
@@ -28,7 +30,7 @@ while :; do
       /beacon signal avg:/{bs=num($0)} /^[ \t]*signal:/{if(sg=="")sg=num($0)}
       END{if(bs=="")bs=sg; printf "%s %s %s %s %s", (r==""?"null":r), (f==""?"null":f), (tb==""?"null":tb), (rb==""?"null":rb), (bs==""?"null":bs)}')
   else D="null null null null null"; fi
-  echo "$T $H $IF $P $C $D" | awk '{printf "{\"t\":%s,\"host\":\"%s\",\"if\":\"%s\",\"quality\":%s,\"signal_dbm\":%s,\"proc_retry\":%s,\"tx_packets\":%s,\"rx_packets\":%s,\"tx_errors\":%s,\"tx_dropped\":%s,\"iw_tx_retries\":%s,\"iw_tx_failed\":%s,\"tx_mbps\":%s,\"rx_mbps\":%s,\"beacon_dbm\":%s}\n",$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15}' || exit 0   # controller side gone (closed pipe): stop, do not linger
+  echo "$T $H $IF $P $C $D" | awk '{for(i=4;i<=15;i++) if($i=="") $i="null"; printf "{\"t\":%s,\"host\":\"%s\",\"if\":\"%s\",\"quality\":%s,\"signal_dbm\":%s,\"proc_retry\":%s,\"tx_packets\":%s,\"rx_packets\":%s,\"tx_errors\":%s,\"tx_dropped\":%s,\"iw_tx_retries\":%s,\"iw_tx_failed\":%s,\"tx_mbps\":%s,\"rx_mbps\":%s,\"beacon_dbm\":%s}\n",$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15}' || exit 0   # controller side gone (closed pipe): stop, do not linger
   sleep IVAL
 done
 EOF

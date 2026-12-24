@@ -187,7 +187,14 @@ fn main() -> Result<()> {
             let handshake_us = t0.elapsed().as_micros();
             r2_core::wire::write_frame(&mut c, &Req::Info)?;
             let denied: Resp = r2_core::wire::read_frame(&mut c)?;
-            eprintln!("device {dname} -> {node}: handshake {handshake_us} us; Info as device -> {denied:?}");
+            // a device replaying a binding command validly signed by the controller, and asking to remove the app:
+            // both must be refused by role, before any signature check (the app keeps its binding)
+            let replay = r2_core::proto::Signed::sign("binding", &ctl.ident, &BindingCmd { app: app.clone(), seq: now_ms(), binding: Binding::Local { backend: "r2q".into() } })?;
+            r2_core::wire::write_frame(&mut c, &Req::SetBinding(replay))?;
+            let d_bind: Resp = r2_core::wire::read_frame(&mut c)?;
+            r2_core::wire::write_frame(&mut c, &Req::Remove { app: app.clone() })?;
+            let d_rm: Resp = r2_core::wire::read_frame(&mut c)?;
+            eprintln!("device {dname} -> {node}: handshake {handshake_us} us; as device: Info -> {denied:?}; signed SetBinding -> {d_bind:?}; Remove -> {d_rm:?}");
             let mut out: Box<dyn std::io::Write> = match a.iter().position(|x| x == "--out") {
                 Some(i) => Box::new(std::fs::OpenOptions::new().create(true).append(true).open(&a[i + 1])?),
                 None => Box::new(std::io::stdout()),

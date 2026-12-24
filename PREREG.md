@@ -222,3 +222,9 @@ SRAM, 4 MB flash), USB to the Mac mini, WiFi 2.4 GHz on the same access point as
   a phase change and the first call on the new binding, and the share of compared calls whose local and remote
   outputs agree (expected 100 %).
 - E8 uses the boards only after E2-E4 and the E5 re-run are finished, and never during another campaign.
+
+- **D7 (2026-12-24, before any analysis of E2 or E7).** The VisionFive 2 USB WiFi adapter (`wlx1884c16dfe29`) disappeared
+  for about 10 s at 2026-12-24 00:20:20 CET (during E2, scenario ~40) and came back with the same address. The telemetry
+  wrote malformed rows for that window: 2 in `data/wifi_v3_crowd4.jsonl`, 10 in `data/wifi_v3_accel.jsonl` (that E5 run
+  is replaced anyway, D5). The E7 reader skips rows that are not valid JSON, and `wifi_probe.sh` now writes nulls when
+  the adapter is missing. No E2 scenario is excluded: the outcome rule above already counts errors and drops as misses.

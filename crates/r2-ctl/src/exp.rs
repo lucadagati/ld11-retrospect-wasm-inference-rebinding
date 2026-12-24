@@ -373,6 +373,7 @@ pub fn exp_place(ctl: &Ctl, args: &[String], arg: &dyn Fn(&str, &str) -> String)
                 }
             };
             let Some(res) = res else { continue };
+            let t_end = now_ms();
             if pol == "ours-fb" {
                 // feedback: correct the remote-call model of every (home, peer) used, from observed / predicted p99
                 for (i, a) in apps.iter().enumerate() {
@@ -400,6 +401,7 @@ pub fn exp_place(ctl: &Ctl, args: &[String], arg: &dyn Fn(&str, &str) -> String)
                 o.insert("binding".into(), json!(Tables::spec(&asg[i])));
                 o.insert("resource".into(), json!(format!("{}:{}", Tables::resource(&a.home, &asg[i]).0, Tables::resource(&a.home, &asg[i]).1)));
                 o.insert("pred_p99_ms".into(), json!(if pred[i].is_finite() { pred[i] } else { -1.0 }));
+                o.insert("t_end_ms".into(), json!(t_end));   // wall clock at the end of the run, for the WiFi join (E7)
                 writeln!(out, "{line}")?;
             }
             out.flush()?;

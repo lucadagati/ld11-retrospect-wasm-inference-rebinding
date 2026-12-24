@@ -13,6 +13,10 @@
 \input{generated/macros}
 \input{generated/defaults}
 \input{generated/fpga}
+\IfFileExists{generated/v3.tex}{\input{generated/v3}}{}
+% Detail floats: in the text here; in the IEEE version they go to supplementary.tex
+\newcommand{\suppfloat}[1]{\input{sections/floats/#1}}
+\newif\ifieee % venue switch for the shared sections
 \newcommand{\sys}{\textsc{Retrospect}}
 \newcommand{\sysfull}{\textsc{Retrospect} (secuRE inTegration middlewaRe fOr cpS comPutE ConTinuum)}
 \journal{Future Generation Computer Systems}

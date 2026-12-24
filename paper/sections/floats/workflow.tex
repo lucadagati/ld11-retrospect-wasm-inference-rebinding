@@ -1,0 +1,15 @@
+\begin{figure}[t]\centering
+\begin{tikzpicture}[font=\scriptsize, x=1cm, y=1cm,
+ st/.style={draw, rounded corners=1.5pt, minimum height=9mm, minimum width=24mm, align=center, fill=gray!10, inner sep=2pt},
+ ar/.style={-{Latex[length=1.6mm]}, thin}]
+\node[st] (a) at (0,0) {open-loop engine\\profiles};
+\node[st] (b) at (3.0,0) {paced network\\probes};
+\node[st, fill=blue!8] (c) at (6.0,0) {planner: p99 and\\queueing, search};
+\node[st] (d) at (6.0,-1.9) {signed deploy\\and rebinding};
+\node[st] (e) at (3.0,-1.9) {monitor: windowed\\p99 and errors};
+\node[st, fill=orange!12] (f) at (0,-1.9) {on violation: probe\\candidates, rebind};
+\draw[ar] (a) -- (b); \draw[ar] (b) -- (c); \draw[ar] (c) -- (d); \draw[ar] (d) -- (e); \draw[ar] (e) -- (f);
+\draw[ar] (f.north) -- (a.south);
+\end{tikzpicture}
+\caption{Control workflow: profiles and probes feed the planner, bindings are deployed with signed messages, and the monitoring loop re-measures and rebinds when an objective is violated.}\label{fig:workflow}
+\end{figure}
