@@ -272,3 +272,36 @@ SRAM, 4 MB flash), USB to the Mac mini, WiFi 2.4 GHz on the same access point as
 `afternoon` 13:18-14:24 (all 24/12). E3 analysed as fixed (`analyze_v3.py`, table `generated/tab_reps_v3.tex`).
 E8b repeated as `e8b_rebind2` (1201 rows, 14:25-14:29); the reaction macros `DevRebPh*React` (calls from the first
 miss in a phase to the next switch) were added to the reporting after the run; they describe, not test.
+
+**D11 (2026-12-24, 18:00, after E5 and before any profile or run with the new link): faster FPGA link and E9.**
+- *Motivation.* E5 found the FPGA never chosen (H2 null against least-loaded, H3 not testable), and the E5b design
+  check (D5) showed why: the UART link made the engine slower than the VisionFive's CPU and gave it less capacity
+  than the other engines. On Luca's request we looked for ways around the link latency without rewiring the board.
+  E5, its outcome and the E5b design check stay in the paper unchanged; E9 is reported next to them, not instead.
+- *Link changes* (engineering, verified before this entry, no placement data involved):
+  1. FTDI event character 0x00 (vendor request 0x06 through usbfs, no root): every inference response ends with two
+     0x00 bytes of the cycle count, so the bridge sends the response at once instead of after the 1 ms latency timer;
+     the host reads up to the first of the two and takes the second at the start of the next response
+     (`r2fpga.Engine`, `evchar=True`).
+  2. New bitstream `FPGA-USB104A7/mlp_ld11_6m` (same `eng.v`, PLL at 48 MHz, UART at 6 Mbaud, exact divider on both
+     sides; Fmax 56.8 MHz after routing). Worker: `fpga_worker.py --baud 6000000 --mhz 48`.
+  - Audit on the VisionFive (`~/fpga/mlp_ld11/audit_6m_20261224.txt`): 4000/4000 bit-exact (mlp64-512); host round
+    trip p50/p99 315/346, 353/397, 455/490, 789/818 us (mlp64/128/256/512), against 997/1013, -, 997/1016, 1997/2020 us
+    before (2 Mbaud, latency timer). Compute time +4 % (48 instead of 50 MHz).
+- **E9 (confirmatory for H2c/H3c).**
+  - Profiles: E1 repeated with the new link into `data/v4` (`OUT=data/v4 scripts/run_e1.sh`, then
+    `scripts/run_e1_fill.sh` with the same `OUT` if VisionFive rows are missing, as in D4). The planner uses only
+    these profiles.
+  - Family `accel2` exactly as implemented after the D5 design check (`gen_accel2`, CNN + MLP on the VisionFive,
+    the Pi with its own CNN load), no change to the generator.
+  - *Design check* on pilot seed 99, 30 scenarios, `exp-place --dry 1`: criterion as in D5, `ours` binds at least
+    one function to `vf2:fpga` in at least 10 of 30 scenarios. **If it fails, E9 is not run and the failure is
+    reported; no parameter is tuned.**
+  - Run: 60 scenarios, seed 53 (52 stays unused), policies `ours,least-loaded,greedy,local`, output
+    `data/v4/place_accel2.jsonl`, script `scripts/run_e9.sh`, marker `.run/e9.done`, WiFi telemetry, `end1` down.
+  - **H2c**: ours meets the objective for more functions than least-loaded and than greedy; two-sided Wilcoxon on
+    the per-scenario share, Holm over the two, alpha 0.05.
+  - **H3c**: |pred_p99 - p99| / p99 is smaller on `vf2:fpga` than on `coral:tpu` (functions under ours and
+    least-loaded); one-sided Mann-Whitney, alpha 0.05; not testable if either group has fewer than 10 functions.
+  - Also reported: functions bound to the FPGA per policy, and share meeting the objective per policy.
+  - Analysis fixed in `scripts/analyze_v3.py` (section E9, macros `\vNine...`) before the run.

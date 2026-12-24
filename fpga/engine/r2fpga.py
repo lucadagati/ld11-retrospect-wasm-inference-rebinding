@@ -171,10 +171,49 @@ def _ftdi_latency_darwin(ms, port=2, vid=0x0403, pid=0x6010):
         return None
 
 
+def _usbfs_node(tty):
+    """Linux: usbfs node (/dev/bus/usb/BBB/DDD) and FTDI port index (interface + 1) of a ttyUSB device."""
+    d = os.path.realpath("/sys/class/tty/%s/device" % os.path.basename(os.path.realpath(tty)))
+    if not os.path.exists(os.path.join(d, "bInterfaceNumber")):   # device -> .../1-1.3.2:1.1/ttyUSB2 (usb-serial port)
+        d = os.path.dirname(d)
+    port = int(open(os.path.join(d, "bInterfaceNumber")).read(), 16) + 1
+    u = os.path.dirname(d)
+    bus, dev = int(open(os.path.join(u, "busnum")).read()), int(open(os.path.join(u, "devnum")).read())
+    return "/dev/bus/usb/%03d/%03d" % (bus, dev), port
+
+
+def _ftdi_vendor_linux(tty, req, value):
+    """Send an FTDI vendor request (OUT, recipient device) through USBDEVFS_CONTROL. Needs write access to the
+    usbfs node (group plugdev on the boards), not root, and leaves ftdi_sio attached."""
+    import ctypes, fcntl
+    class Ctrl(ctypes.Structure):
+        _fields_ = [("bRequestType", ctypes.c_uint8), ("bRequest", ctypes.c_uint8), ("wValue", ctypes.c_uint16),
+                    ("wIndex", ctypes.c_uint16), ("wLength", ctypes.c_uint16), ("timeout", ctypes.c_uint32),
+                    ("data", ctypes.c_void_p)]
+    node, port = _usbfs_node(tty)
+    fd = os.open(node, os.O_RDWR)
+    try:
+        fcntl.ioctl(fd, (3 << 30) | (ctypes.sizeof(Ctrl) << 16) | (ord("U") << 8), Ctrl(0x40, req, value, port, 0, 1000, None))
+    finally:
+        os.close(fd)
+
+
+def _set_baud_linux(fd, baud):
+    """Any baud rate on Linux (termios2, BOTHER), e.g. 6 Mbaud, which has no Bnnn constant."""
+    import fcntl
+    TCGETS2, TCSETS2, CBAUD, BOTHER = 0x802C542A, 0x402C542B, 0o010017, 0o010000
+    b = bytearray(fcntl.ioctl(fd, TCGETS2, bytes(44)))
+    cflag = struct.unpack_from("<I", b, 8)[0]
+    struct.pack_into("<I", b, 8, (cflag & ~CBAUD) | BOTHER); struct.pack_into("<II", b, 36, baud, baud)
+    fcntl.ioctl(fd, TCSETS2, bytes(b))
+
+
 class Engine:
-    def __init__(self, dev=DEFAULT_DEV, baud=2000000, mhz=50.0):
+    def __init__(self, dev=DEFAULT_DEV, baud=2000000, mhz=50.0, evchar=True):
+        """baud/mhz: 2 Mbaud and 50 MHz for mlp_ld11/build/top.bit, 6 Mbaud and 48 MHz for mlp_ld11_6m.
+        evchar: FTDI event character 0x00 (see infer); falls back to the latency timer if it cannot be set."""
         import termios
-        self.mhz = mhz
+        self.mhz = mhz; self.pending = 0; self.evchar = False
         self.fd = fd = os.open(dev, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
         t = termios.tcgetattr(fd); t[0] = t[1] = t[3] = 0; t[2] = termios.CS8 | termios.CREAD | termios.CLOCAL
         t[6][termios.VMIN] = 0; t[6][termios.VTIME] = 0
@@ -184,7 +223,10 @@ class Engine:
             fcntl.ioctl(fd, 0x80045402, struct.pack("<I", baud))        # IOSSIOSPEED: any baud rate
             self.latency_ms = _ftdi_latency_darwin(1)                    # 16 ms -> 1 ms (None if pyusb/libusb missing)
         else:
-            sp = getattr(termios, "B%d" % baud); t[4] = t[5] = sp; termios.tcsetattr(fd, termios.TCSANOW, t)
+            sp = getattr(termios, "B%d" % baud, None)
+            t[4] = t[5] = sp or termios.B115200; termios.tcsetattr(fd, termios.TCSANOW, t)
+            if sp is None:
+                _set_baud_linux(fd, baud)
             # FTDI latency timer 16 ms -> 1 ms. sysfs needs root; ASYNC_LOW_LATENCY (TIOCSSERIAL, allowed to the
             # owner of the tty) makes ftdi_sio set it to 1 ms as well. `dev` may be a /dev/serial/by-id symlink.
             lt = "/sys/bus/usb-serial/devices/%s/latency_timer" % os.path.basename(os.path.realpath(dev))
@@ -202,6 +244,21 @@ class Engine:
                 self.latency_ms = int(open(lt).read())
             except (OSError, ValueError):
                 self.latency_ms = None
+        if evchar:
+            # Every inference response ends with the two upper bytes of the 32-bit cycle count, 0x00 for every model
+            # that fits (< 2^16 cycles; mlp512 takes 24 920). With the event character 0x00 the bridge sends its buffer as soon as such a
+            # byte arrives instead of after the latency timer (>= 1 ms); infer() then stops at the first of the two
+            # and takes the second at the start of the next response. Measured on the VisionFive 2 (2026-12-24, 2 Mbaud):
+            # mlp512 1.997 -> 1.045 ms, mlp64 0.997 -> 0.593 ms, outputs unchanged (1000/1000 per model).
+            try:
+                if sys.platform == "darwin":
+                    import usb.core
+                    usb.core.find(idVendor=0x0403, idProduct=0x6010).ctrl_transfer(0x40, 0x06, 0x100, 2, None)
+                else:
+                    _ftdi_vendor_linux(dev, 0x06, 0x100)
+                self.evchar = True
+            except Exception as e:
+                print("warning: FTDI event character not set (%s); latency timer applies" % e, file=sys.stderr)
         time.sleep(0.05); termios.tcflush(fd, termios.TCIOFLUSH)
         self.model = None
 
@@ -226,8 +283,13 @@ class Engine:
                 b += os.read(self.fd, n - len(b))
         return b
 
+    def _drain(self):
+        if self.pending:
+            r = self._rd(self.pending); self.pending = 0
+            if any(r): raise RuntimeError("stream out of step (%r)" % r)
+
     def probe(self):
-        self._wr(b"P"); r = self._rd(9)
+        self._drain(); self._wr(b"P"); r = self._rd(9)
         if r[:2] != b"K\x02":
             raise RuntimeError("LD11 engine not found (got %r)" % r)
         lanes, wd, act, ch = struct.unpack("<BHHH", r[2:])
@@ -235,7 +297,7 @@ class Engine:
 
     def load(self, L, name=None):
         """Load a model; returns the load time in seconds."""
-        t0 = time.perf_counter()
+        self._drain(); t0 = time.perf_counter()
         for c in pack(L):
             self._wr(c)
             if self._rd(1, 10) != b"k":
@@ -247,5 +309,10 @@ class Engine:
     def infer(self, x):
         """x: sequence of int8 values. Returns (y list of int8, engine cycles)."""
         self._wr(b"I" + struct.pack("<%db" % self.in0, *x))
-        r = self._rd(self.nout + 4)
-        return list(struct.unpack("<%db" % self.nout, r[:self.nout])), struct.unpack("<I", r[self.nout:])[0]
+        if not self.evchar:
+            r = self._rd(self.nout + 4)
+            return list(struct.unpack("<%db" % self.nout, r[:self.nout])), struct.unpack("<I", r[self.nout:])[0]
+        r = self._rd(self.pending + self.nout + 3)
+        if any(r[:self.pending]): raise RuntimeError("stream out of step (%r)" % r)
+        r = r[self.pending:]; self.pending = 1
+        return list(struct.unpack("<%db" % self.nout, r[:self.nout])), struct.unpack("<I", r[self.nout:] + b"\0")[0]
