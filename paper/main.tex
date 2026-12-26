@@ -17,7 +17,6 @@
 \IfFileExists{generated/review.tex}{\input{generated/review}}{}
 % Detail floats: in the text here; in the IEEE version they go to supplementary.tex
 \newcommand{\suppfloat}[1]{\input{sections/floats/#1}}
-\newcommand{\tabnote}[1]{\par\vspace{3pt}\begin{minipage}{\linewidth}\scriptsize #1\end{minipage}}
 \newcommand{\suppsec}[1]{\input{sections/supp/#1}}
 \newif\ifieee % venue switch for the shared sections
 \newcommand{\sys}{\textsc{Retrospect}}
@@ -26,7 +25,7 @@
 \setlength{\emergencystretch}{3em}
 \begin{document}
 \begin{frontmatter}
-\title{Where Should an Edge WebAssembly Function Run Its Inference? Measurements and Run-Time Rebinding across the Cloud-Edge Continuum}
+\title{Where Should Edge WebAssembly Inference Run? Engine Rebinding across the Cloud-Edge Continuum}
 \author[unime,cini]{Luca D'Agati\corref{cor1}\orcidlink{0000-0002-9992-4179}}
 \ead{ldagati@unime.it}
 \author[unime,cini]{Giuseppe Tricomi\orcidlink{0000-0003-3837-8730}}

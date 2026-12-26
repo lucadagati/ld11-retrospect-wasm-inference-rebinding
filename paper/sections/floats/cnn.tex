@@ -1,1 +1,2 @@
-\begin{table}[tbp]\centering\caption{Open-loop median latency (ms) of the CNN family.}\label{tab:cnn}\footnotesize\input{generated/tab_cnn}\tabnote{The CNNs were profiled only with the open-loop runner, which the planner uses, so no back-to-back times are given. At the rate floor of 5 requests/s the Coral kernel's largest CNNs are near or above saturation, so their values include queueing.}\end{table}
+\begin{table}[tbp]\centering\caption{Open-loop median latency (ms) of the CNN family.}\label{tab:cnn}\footnotesize\input{generated/tab_cnn}\end{table}
+The CNNs were profiled only open-loop (Table~\ref{tab:cnn}); at the floor of 5 requests/s the largest ones on the Coral kernel are near saturation, so their values include queueing.

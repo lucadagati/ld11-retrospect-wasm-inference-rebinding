@@ -2,7 +2,7 @@
 
 Reference implementation, FPGA engine, measurement scripts, raw data and paper sources for
 
-> L. D'Agati, G. Tricomi, F. O. Mirto, G. Merlino. *Where Should an Edge WebAssembly Function Run Its Inference? Measurements and Run-Time Rebinding across the Cloud-Edge Continuum.* Under review.
+> L. D'Agati, G. Tricomi, F. O. Mirto, G. Merlino. *Where Should Edge WebAssembly Inference Run? Engine Rebinding on Heterogeneous IoT Boards.* Under review.
 
 RETROSPECT (secuRE inTegration middlewaRe fOr cpS comPutE ConTinuum) keeps a WebAssembly inference function next to its sensor. An orchestrator then decides at run time which engine serves the function's WASI-NN calls:
 - a built-in INT8 kernel, a LiteRT worker, an Edge TPU worker or an FPGA engine;
