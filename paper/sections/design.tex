@@ -1,5 +1,5 @@
 \section{System Design}\label{sec:design}
-\sys{} reuses the declarative Device/Application model of the Kubernetes-native middleware of~\cite{retrospect-thesis}, whose firmware path targets emulated microcontrollers, and re-implements agent, protocol and controller for Linux-class boards, as a runtime for Wasm inference functions whose heavy computation can be \emph{rebound} at run time to a local or remote engine.
+\sys{} reuses the declarative Device/Application model of an earlier Kubernetes-native Wasm middleware from our group, whose firmware path targets emulated microcontrollers, and re-implements agent, protocol and controller for Linux-class boards, as a runtime for Wasm inference functions whose heavy computation can be \emph{rebound} at run time to a local or remote engine.
 
 \subsection{Architecture}
 
@@ -65,7 +65,7 @@
 \end{tikzpicture}}
 \caption{Architecture across the compute continuum. Solid: control channel and local calls (workers, dashed boxes, are processes on loopback); dashed red: calls served by a peer's engine, the Coral board only through a relay; dotted blue: calls from the microcontroller. Machines per tier and experiment in Table~\ref{tab:tiers}.}\label{fig:arch}
 \end{figure*}
-Fig.~\ref{fig:arch} shows the three kinds of components. The \emph{controller}, which runs on a server, owns an Ed25519 signing key, the device inventory, the latency profiles and the planner. The \emph{agent}, one static binary per instruction set, embeds Wasmtime~\cite{wasmtime}, hosts Wasm functions, serves remote inference calls to peers and applies signed commands. An \emph{engine} is a way to execute a quantised network, for example the agent's built-in INT8 kernel, a LiteRT worker or an Edge TPU worker. Workers are local processes reached over loopback, so the accelerator is a property of a \emph{node}, not of a function.
+Fig.~\ref{fig:arch} shows the three kinds of components. The \emph{controller}, which runs on a server, owns an Ed25519 signing key, the device inventory, the latency profiles and the planner. The \emph{agent}, one static binary per instruction set, embeds the Wasmtime runtime, hosts Wasm functions, serves remote inference calls to peers and applies signed commands. An \emph{engine} is a way to execute a quantised network, for example the agent's built-in INT8 kernel, a LiteRT worker or an Edge TPU worker. Workers are local processes reached over loopback, so the accelerator is a property of a \emph{node}, not of a function.
 
 A Kubernetes operator watches two kinds of resources. \texttt{Device} resources mirror the enrolled boards with their ISA, engines and attestation state, and \texttt{Application} resources declare a function by model, rate, p99 objective and home device. On every pass the operator plans all bindings jointly (Section~\ref{sec:planner}), deploys or rebinds functions and writes the predicted and observed p99 into the status.
 
