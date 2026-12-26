@@ -1,4 +1,4 @@
-\begin{table}[tbp]\centering\footnotesize
+\begin{table}[tbp]\centering\caption{Further analyses of the existing data quoted in the text (scripts \texttt{analyze\_review.py}).}\label{tab:extra}\footnotesize
 \begin{tabular}{@{}p{0.42\columnwidth}p{0.52\columnwidth}@{}}\toprule
 Analysis & Result\\\midrule
 Completed requests per p99 window & median \vRevSampMed, 5th percentile \vRevSampPfive; \vRevSampSmall\,\% of windows below \vRevMinReq{} (\vRevSampPlannerSmall\,\% for the planner)\\
@@ -14,4 +14,4 @@ Rebindings of the adaptive failover runs while the old binding answered & \vRevR
 Predictions with other queueing inputs (rows of Table~\ref{tab:pred} with a queueing prediction, $n=\vRevSensN$; the reimplementation reproduces \vRevSensMatch\,\% of the logged local predictions) & predicted feasible but missed: \vRevSensBaseFalseOk\,\% as planned (open-loop occupancy, $c_s^2=0.1$), \vRevSensBtbFalseOk\,\% with back-to-back occupancy, \vRevSensCsoneFalseOk\,\% with $c_s^2=1$; accuracy \vRevSensBaseAcc, \vRevSensBtbAcc{} and \vRevSensCsoneAcc\,\%\\
 CNN outputs of LiteRT and the TPU against the built-in kernel (same deterministic inputs) & \vRevFidCnnMin--\vRevFidCnnMax\,\% of the inputs differ, by at most \vRevFidCnnMaxDiff{} quantisation steps\\
 Failover under degradation, share of requests meeting the objective in / outside the fault window of the same run (logged times) & adaptive \vRevFoInAdaptive{} / \vRevFoOutAdaptive\,\%, static remote \vRevFoInRemote{} / \vRevFoOutRemote\,\%, static local \vRevFoInLocal{} / \vRevFoOutLocal\,\%\\
-\bottomrule\end{tabular}\caption{Further analyses of the existing data quoted in the text (scripts \texttt{analyze\_review.py}).}\label{tab:extra}\end{table}
+\bottomrule\end{tabular}\end{table}

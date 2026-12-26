@@ -18,6 +18,6 @@
   \draw[ln, dashed, red!60!black] (pi.east) -- node[above,lab,text=red!60!black]{Wi-Fi peers} (vf.west);
   \node[lab, text=red!60!black, anchor=north] at (15.6,-1.0) {no route to the other boards:\\hosts local functions and serves peers};
 \end{tikzpicture}\end{adjustbox}
-\caption{Testbed topology. The Raspberry Pi and the VisionFive share a Wi-Fi LAN and call each other directly. The Coral board is reachable only through a TCP relay on a fog node, which bridges the LAN to the board's USB link. The controller reaches every board over a VPN, and all boards run the same static agent binary with Wasmtime.}
+\caption{Testbed topology. Pi and VisionFive call each other over Wi-Fi; the Coral board is reached only through a TCP relay on a fog node, and the controller reaches all boards over a VPN.}
 \label{fig:testbed}
 \end{figure*}

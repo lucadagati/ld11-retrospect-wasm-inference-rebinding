@@ -1,4 +1,4 @@
-\begin{table*}[tbp]\centering\footnotesize
+\begin{table*}[tbp]\centering\caption{Role of each tier of the continuum in each experiment.}\label{tab:tiers}\footnotesize
 \begin{tabular}{@{}p{0.17\textwidth}p{0.26\textwidth}p{0.2\textwidth}p{0.3\textwidth}@{}}\toprule
 Experiment & Cloud (server) & Fog (lab machines) & Edge (boards)\\\midrule
 Engine profiles (\S\ref{sec:eval-engines}) & controller triggers $K$ calls per engine and model and stores the profiles & relay forwards the calls to the Coral board & every agent runs the calls on its local engines\\
@@ -10,4 +10,4 @@ Failover (\S\ref{sec:eval-failover}) & monitor polls every 200\,ms, probes the c
 Rollout and security (\S\ref{sec:eval-robust}) & controller sends deployments, aborts the agent around the commit and mounts the attacks & relay (Coral board) & agents verify, stage, commit, recover and reject\\
 Resource efficiency (\S\ref{sec:eval-light}) & controller drives fixed-rate runs; the server reads the CPU counters over SSH & -- & Pi: Wasm vs container vs process; CPU time on the home and on the serving board\\
 Operator (\S\ref{sec:eval-operator}) & \texttt{kind} cluster and operator reconcile the custom resources & relay (Coral board) & the three agents apply the plans\\
-\bottomrule\end{tabular}\caption{Role of each tier of the continuum in each experiment.}\label{tab:tiers}\end{table*}
+\bottomrule\end{tabular}\end{table*}

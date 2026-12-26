@@ -26,5 +26,5 @@
 \node[note, anchor=west] at (0.2,-4.8) {swap backend pointer, reset window};
 \node[font=\scriptsize\bfseries] at (2.8,-6.6) {(b) rebinding};
 \end{tikzpicture}
-\caption{Call path of a WASI-NN function and run-time rebinding. (a) The function's code is the same wherever its call is served, though outputs can differ between engines (Table~\ref{tab:fidelity}). (b) The controller, polling every 200~ms, swaps the backend of a running function after it detects a violation.}\label{fig:seq-rebind}
+\caption{(a) Call path of a WASI-NN function: its code is the same wherever the call is served, although outputs can differ between engines (Table~\ref{tab:fidelity}). (b) Rebinding: the controller polls every 200~ms and swaps the backend after a violation.}\label{fig:seq-rebind}
 \end{figure*}

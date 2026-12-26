@@ -20,6 +20,7 @@
 \externalcitedocument{main_ieee}
 \newcommand{\sys}{\textsc{Retrospect}}
 \newcommand{\suppfloat}[1]{\input{sections/floats/#1}}
+\newcommand{\tabnote}[1]{\par\vspace{3pt}\begin{minipage}{\linewidth}\scriptsize #1\end{minipage}}
 \newcommand{\suppsec}[1]{\input{sections/supp/#1}}
 \newif\ifieee\ieeetrue
 \renewcommand{\thetable}{S\arabic{table}}
@@ -45,7 +46,6 @@ are generated from the raw results in the artifact repository by the same script
 \input{sections/floats/provenance}
 \suppsec{eval_boundary}
 \input{sections/floats/engines_fig}
-\input{sections/floats/duty}
 \input{sections/floats/duty_all}
 \input{sections/floats/duty_rounds}
 \input{sections/floats/cnn}
@@ -62,10 +62,6 @@ are generated from the raw results in the artifact repository by the same script
 \input{sections/floats/pred_tab}
 \input{sections/floats/pred_fig}
 \input{sections/floats/planscale}
-\FloatBarrier
-\section{Failover}
-Fig.~\ref{fig:failover} shows the per-second p99 of the last repetition of each policy in the failover test of Section~\ref{sec:eval-failover} (Table~\ref{tab:failover} in the main text).
-\input{sections/floats/failover_fig}
 \FloatBarrier
 \section{Device tier}\label{sec:supp-device}
 \input{sections/supp/eval_device}
