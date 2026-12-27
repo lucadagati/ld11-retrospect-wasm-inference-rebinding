@@ -4,6 +4,8 @@ Reference implementation, FPGA engine, measurement scripts, raw data and paper s
 
 > L. D'Agati, G. Tricomi, F. O. Mirto, G. Merlino. *Where Should Edge WebAssembly Inference Run? Engine Rebinding on Heterogeneous IoT Boards.* Under review.
 
+The same content is published at [github.com/ProSoDiAC/LD11-retrospect-wasm-inference-rebinding](https://github.com/ProSoDiAC/LD11-retrospect-wasm-inference-rebinding), the URL cited in the paper, and at [github.com/lucadagati/ld11-retrospect-wasm-inference-rebinding](https://github.com/lucadagati/ld11-retrospect-wasm-inference-rebinding).
+
 RETROSPECT (secuRE inTegration middlewaRe fOr cpS comPutE ConTinuum) keeps a WebAssembly inference function next to its sensor. An orchestrator then decides at run time which engine serves the function's WASI-NN calls:
 - a built-in INT8 kernel, a LiteRT worker, an Edge TPU worker or an FPGA engine;
 - on the same node or on a peer.

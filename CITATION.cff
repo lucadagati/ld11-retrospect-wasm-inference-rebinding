@@ -16,4 +16,4 @@ authors:
     given-names: "Giovanni"
     orcid: "https://orcid.org/0000-0002-1469-7860"
 license: Apache-2.0
-repository-code: "https://github.com/lucadagati/ld11-retrospect-wasm-inference-rebinding"
+repository-code: "https://github.com/ProSoDiAC/LD11-retrospect-wasm-inference-rebinding"
